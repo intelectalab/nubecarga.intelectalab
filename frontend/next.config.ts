@@ -10,6 +10,18 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/v1/:ruta*", destination: `${API_URL}/api/v1/:ruta*` }];
   },
+  async headers() {
+    return [{
+      source: "/:ruta*",
+      headers: [
+        // Nadie puede mostrar NubeCarga dentro de otra página para robar clics o contraseñas.
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "same-origin" },
+      ],
+    }];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -14,10 +14,12 @@
   --tinta: #0d1626;
   --gris: #5b6778;
   --linea: #dce3ee;
+  --control: #7d899b; /* borde de campos: contraste mínimo de 3 a 1 */
   --ok: #0e7c4a;
   --ok-tinte: #e8f5ee;
   --alerta: #a96a10;
   --alerta-tinte: #fdf3e3;
+  --alerta-texto: #6b4a09;
   --critico: #be2016;
   --critico-tinte: #fdeceb;
 }
@@ -35,10 +37,12 @@
   --color-tinta: var(--tinta);
   --color-gris: var(--gris);
   --color-linea: var(--linea);
+  --color-control: var(--control);
   --color-ok: var(--ok);
   --color-ok-tinte: var(--ok-tinte);
   --color-alerta: var(--alerta);
   --color-alerta-tinte: var(--alerta-tinte);
+  --color-alerta-texto: var(--alerta-texto);
   --color-critico: var(--critico);
   --color-critico-tinte: var(--critico-tinte);
   --font-titulo: var(--fuente-titulo), system-ui, sans-serif;
@@ -59,4 +63,22 @@ h1, h2, h3, h4 {
 :focus-visible {
   outline: 3px solid var(--rojo);
   outline-offset: 2px;
+}
+
+/* El camión del ingreso recorre la carretera una sola vez, hasta «En ruta». */
+.camion {
+  offset-path: path("M110 -60 L110 110 C110 200 370 180 370 270");
+  offset-distance: 100%;
+  animation: recorrer 1.6s cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+@keyframes recorrer {
+  from { offset-distance: 0%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

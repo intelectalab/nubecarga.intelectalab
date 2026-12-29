@@ -20,7 +20,11 @@
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
-        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="ARGON_MEMORIA" value="1024"/>
+        <env name="ARGON_TIEMPO" value="1"/>
+        <env name="INGRESO_DEMORA_MS" value="0"/>
+        <env name="PROXIES_DE_CONFIANZA" value="" force="true"/>
+        <env name="COOKIE_SEGURA" value="true" force="true"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_DATABASE" value="nubecarga_prueba" force="true"/>

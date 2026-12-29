@@ -21,6 +21,14 @@ services:
       timeout: 5s
       retries: 12
 
+  # Buzón de pruebas: recibe los correos de desarrollo y los muestra en http://localhost:8035.
+  correo:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    container_name: nubecarga_correo
+    ports:
+      - "127.0.0.1:1035:1025"
+      - "127.0.0.1:8035:8025"
+
   redis:
     image: redis:8-alpine
     container_name: nubecarga_redis

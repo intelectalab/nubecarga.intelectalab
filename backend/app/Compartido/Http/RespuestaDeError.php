@@ -13,20 +13,24 @@ use Throwable;
 final class RespuestaDeError
 {
     private const MENSAJES = [
-        400 => ['PETICION_INVALIDA', 'La petición no se pudo entender. Revisa los datos enviados.'],
-        401 => ['SESION_REQUERIDA', 'Tu sesión no está iniciada o ya venció. Vuelve a ingresar.'],
-        403 => ['SIN_PERMISO', 'No tienes permiso para hacer esto. Pídelo al administrador de tu empresa.'],
-        404 => ['NO_ENCONTRADO', 'No encontramos lo que buscas. Puede que ya no exista.'],
+        400 => ['PETICION_INVALIDA', 'La petición no se pudo entender. Revise los datos enviados.'],
+        401 => ['SESION_REQUERIDA', 'Su sesión no está iniciada o ya venció. Vuelva a ingresar.'],
+        403 => ['SIN_PERMISO', 'No tiene permiso para hacer esto. Pídalo al administrador de su empresa.'],
+        404 => ['NO_ENCONTRADO', 'No encontramos lo que busca. Puede que ya no exista.'],
         405 => ['METODO_NO_PERMITIDO', 'Esta acción no está disponible en esta dirección.'],
-        413 => ['ARCHIVO_MUY_GRANDE', 'Lo que enviaste supera el tamaño permitido.'],
-        429 => ['DEMASIADAS_PETICIONES', 'Hiciste demasiados intentos seguidos. Espera un momento y vuelve a probar.'],
-        503 => ['SERVICIO_NO_DISPONIBLE', 'El servicio no está disponible en este momento. Intenta de nuevo en unos minutos.'],
+        413 => ['ARCHIVO_MUY_GRANDE', 'Lo que envió supera el tamaño permitido.'],
+        429 => ['DEMASIADAS_PETICIONES', 'Hizo demasiados intentos seguidos. Espere un momento y vuelva a probar.'],
+        503 => ['SERVICIO_NO_DISPONIBLE', 'El servicio no está disponible en este momento. Intente de nuevo en unos minutos.'],
     ];
 
     public static function desde(Throwable $e): ?JsonResponse
     {
         if ($e instanceof HttpResponseException) {
             return null;
+        }
+
+        if ($e instanceof ErrorDeNegocio) {
+            return self::crear($e->codigo, $e->getMessage(), $e->campo, $e->estado, $e->cabeceras);
         }
 
         if ($e instanceof ValidationException) {
@@ -41,7 +45,7 @@ final class RespuestaDeError
             default => 500,
         };
         [$codigo, $mensaje] = self::MENSAJES[$estado]
-            ?? ['ERROR_INTERNO', 'Ocurrió un error de nuestro lado y ya quedó registrado. Intenta de nuevo.'];
+            ?? ['ERROR_INTERNO', 'Ocurrió un error de nuestro lado y ya quedó registrado. Intente de nuevo.'];
 
         // El detalle técnico va solo al registro, nunca en la respuesta.
         return self::crear($codigo, $mensaje, null, $estado, $e instanceof HttpExceptionInterface ? $e->getHeaders() : []);

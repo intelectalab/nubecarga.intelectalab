@@ -1,6 +1,9 @@
 <?php
 
+use App\Compartido\Http\ErrorDeNegocio;
 use App\Compartido\Http\RespuestaDeError;
+use App\Compartido\Http\SoloMismoSitio;
+use App\Compartido\Tenencia\EmpezarSinTenant;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,9 +17,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->api(prepend: [EmpezarSinTenant::class, SoloMismoSitio::class]);
+        $middleware->redirectGuestsTo(fn () => null);
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Son respuestas esperadas para la persona, no fallas del sistema.
+        $exceptions->dontReport(ErrorDeNegocio::class);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

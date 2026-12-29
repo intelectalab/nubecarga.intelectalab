@@ -8,7 +8,7 @@ Sistema en la nube para empresas peruanas de transporte de carga.
 | `frontend/` | Web en React 19 con Next.js 16, TypeScript y Tailwind 4 |
 | `docs/cambios/` | Qué se hizo en cada tanda de trabajo |
 | `infraestructura/postgres/` | Crea los usuarios de la base la primera vez |
-| `docker-compose.yml` | PostgreSQL, Redis y almacenamiento compatible con S3, solo para desarrollo |
+| `docker-compose.yml` | PostgreSQL, Redis, almacenamiento compatible con S3 y buzón de pruebas, solo para desarrollo |
 
 La app del conductor irá en su propio repositorio.
 
@@ -42,6 +42,28 @@ Abrir http://localhost:3030: muestra qué servicios responden.
 | PostgreSQL | 5434 |
 | Redis | 6381 |
 | Archivos (S3) | 9010 |
+| Buzón de pruebas | 8035 |
+
+## Ingreso y empresas
+
+Nadie se registra solo. Una empresa se crea con este comando, que invita por correo a su administrador:
+
+```bash
+cd backend && php artisan empresa:crear <ruc> "Razón social" "Nombre de la persona" correo@ejemplo.test
+```
+
+En local, los correos llegan a http://localhost:8035 y ninguno sale de la computadora. Los de recuperación necesitan `php artisan queue:listen` en marcha.
+
+- Cada correo pertenece a una sola empresa.
+- La sesión viaja en cookies que la página no puede leer. En las pantallas se usa `pedir()` de `src/lib/api.ts`, que la renueva sola.
+- Una ruta privada lleva el middleware `auth`: reconoce a la persona y fija su empresa.
+- Los plazos y límites están en `backend/config/acceso.php`.
+
+En producción:
+
+- `COOKIE_SEGURA=true`, con HTTPS.
+- `PROXIES_DE_CONFIANZA` con la dirección del servidor web, que debe **reemplazar** `X-Forwarded-For`. Sin esto, todas las personas aparecen con la misma IP; mal puesto, cualquiera podría inventar la suya.
+- `WEB_URL` con la dirección real: es la que va en los correos.
 
 ## Un módulo del backend
 
