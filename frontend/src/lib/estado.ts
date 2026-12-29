@@ -1,6 +1,6 @@
 import "server-only";
 
-export type Estado = { api: boolean; redis: boolean; almacenamiento: boolean };
+export type Estado = { api: boolean; base_de_datos: boolean; redis: boolean; almacenamiento: boolean };
 
 /** Pregunta a la API qué servicios responden. Si la API no contesta, ninguno se da por bueno. */
 export async function leerEstado(): Promise<Estado> {
@@ -14,6 +14,6 @@ export async function leerEstado(): Promise<Estado> {
     return { api: true, ...data };
   } catch (error) {
     console.error("No se pudo leer el estado de la API", error);
-    return { api: false, redis: false, almacenamiento: false };
+    return { api: false, base_de_datos: false, redis: false, almacenamiento: false };
   }
 }

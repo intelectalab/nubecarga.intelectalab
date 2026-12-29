@@ -7,9 +7,10 @@ Sistema en la nube para empresas peruanas de transporte de carga.
 | `backend/` | API en Laravel 13 (PHP 8.4), organizada por módulo de negocio |
 | `frontend/` | Web en React 19 con Next.js 16, TypeScript y Tailwind 4 |
 | `docs/cambios/` | Qué se hizo en cada tanda de trabajo |
-| `docker-compose.yml` | Redis y almacenamiento compatible con S3, solo para desarrollo |
+| `infraestructura/postgres/` | Crea los usuarios de la base la primera vez |
+| `docker-compose.yml` | PostgreSQL, Redis y almacenamiento compatible con S3, solo para desarrollo |
 
-La app del conductor irá en su propio repositorio. **La base de datos está por definir** (MySQL o MariaDB).
+La app del conductor irá en su propio repositorio.
 
 ## Levantar en local
 
@@ -19,7 +20,7 @@ La primera vez:
 
 ```bash
 docker compose up -d --wait
-cd backend && composer install && cp .env.example .env && php artisan key:generate
+cd backend && composer install && cp .env.example .env && php artisan key:generate && php artisan migrate --database=pgsql_dueno
 cd ../frontend && npm install && cp .env.example .env.local
 ```
 
@@ -38,6 +39,7 @@ Abrir http://localhost:3030: muestra qué servicios responden.
 |---|---|
 | Web | 3030 |
 | API | 8030 |
+| PostgreSQL | 5434 |
 | Redis | 6381 |
 | Archivos (S3) | 9010 |
 
@@ -53,6 +55,18 @@ app/Modulos/<Modulo>/
 
 Lo que usan varios módulos va en `app/Compartido/`. `app/Modulos/Sistema` sirve de ejemplo.
 En la web, los componentes comunes van en `src/components/ui` y lo propio de cada módulo en `src/modulos/<modulo>`.
+
+## Datos de cada empresa
+
+Dos barreras separan a las empresas: el filtro del ORM y el bloqueo de PostgreSQL (RLS).
+
+- La app entra como `nubecarga_app`, que no puede borrar filas ni cambiar tablas. `nubecarga_dueno` es solo para migrar.
+- **Modelo** con datos de una empresa: `use ConUlid, PerteneceATenant;`.
+- **Tabla** con datos de una empresa: `tenant_id uuid NOT NULL` y, en su migración, `DB::statement("SELECT aislar_por_tenant('viaje')")`. Una prueba falla si se olvida.
+- **Llaves entre esas tablas:** siempre con la empresa, `(tenant_id, viaje_id)` hacia `(tenant_id, id)`. PostgreSQL no aplica el bloqueo al comprobar una llave.
+- **Tareas en cola:** reciben el id de la empresa y lo fijan con `ContextoTenant` al empezar.
+
+Las pruebas usan `nubecarga_prueba` y se niegan a correr en otra base.
 
 ## Comprobaciones
 

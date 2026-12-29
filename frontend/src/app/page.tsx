@@ -7,6 +7,7 @@ import { leerEstado } from "@/lib/estado";
 // Pantalla provisional: comprueba que las piezas locales se hablan. La reemplaza la página pública (doc 25).
 const SERVICIOS = [
   { clave: "api", nombre: "API", detalle: "Laravel" },
+  { clave: "base_de_datos", nombre: "Base de datos", detalle: "PostgreSQL" },
   { clave: "redis", nombre: "Colas y caché", detalle: "Redis" },
   { clave: "almacenamiento", nombre: "Archivos", detalle: "Compatible con S3" },
 ] as const;
@@ -45,9 +46,6 @@ export default function Inicio() {
           <Suspense fallback={<li className="px-5 py-3.5 text-gris">Revisando los servicios…</li>}>
             <Servicios />
           </Suspense>
-          <Fila nombre="Base de datos" detalle="MySQL o MariaDB">
-            <Etiqueta>Por definir</Etiqueta>
-          </Fila>
         </ul>
       </Tarjeta>
     </main>

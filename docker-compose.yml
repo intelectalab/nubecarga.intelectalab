@@ -1,8 +1,26 @@
 # Servicios locales de NubeCarga. Solo para desarrollo: las claves de aquí no sirven en producción.
-# La base de datos todavía no está definida (MySQL o MariaDB): se agrega cuando se decida.
 name: nubecarga
 
 services:
+  postgres:
+    image: postgres:17
+    container_name: nubecarga_postgres
+    environment:
+      POSTGRES_PASSWORD: postgres_local
+      CLAVE_DUENO: nubecarga_dueno_local
+      CLAVE_APP: nubecarga_app_local
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./infraestructura/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Por red y no por socket: durante la preparación inicial solo existe el socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "nubecarga"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   redis:
     image: redis:8-alpine
     container_name: nubecarga_redis
@@ -38,5 +56,6 @@ services:
       retries: 10
 
 volumes:
+  postgres:
   redis:
   archivos:
