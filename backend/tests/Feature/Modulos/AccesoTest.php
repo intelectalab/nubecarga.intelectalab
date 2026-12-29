@@ -357,5 +357,7 @@ class AccesoTest extends CasoConBase
         $html = (new CorreoConEnlace('INVITACION', '<script>x</script>', 'A & B', 'https://ejemplo.pe/#c'))->render();
         $this->assertStringNotContainsString('<script>', $html);
         $this->assertStringContainsString('vence en 7 días', $html);
+        $this->assertStringContainsString('alt="NubeCarga"', $html);
+        $this->assertSame(3, substr_count($html, 'https://ejemplo.pe/#c')); // botón, enlace y dirección escrita
     }
 }

@@ -24,6 +24,6 @@ final class CorreoConEnlace extends Mailable
 
     public function content(): Content
     {
-        return new Content(view: 'acceso::enlace', text: 'acceso::enlace-texto');
+        return new Content(view: 'acceso::enlace', text: 'acceso::enlace-texto', with: ['logo' => __DIR__.'/logo.png']);
     }
 }
