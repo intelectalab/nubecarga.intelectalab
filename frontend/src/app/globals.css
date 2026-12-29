@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/* Colores de NubeCarga, tomados del prototipo (assets/ui.css). El prototipo define un tema claro único. */
+:root {
+  color-scheme: light;
+  --azul: #0b2a5b;
+  --azul-700: #143c7a;
+  --azul-tinte: #edf2fa;
+  --azul-borde: #c9d8ee;
+  --rojo: #e2231a;
+  --rojo-tinte: #fdeeed;
+  --papel: #f4f6fa;
+  --superficie: #ffffff;
+  --tinta: #0d1626;
+  --gris: #5b6778;
+  --linea: #dce3ee;
+  --ok: #0e7c4a;
+  --ok-tinte: #e8f5ee;
+  --alerta: #a96a10;
+  --alerta-tinte: #fdf3e3;
+  --critico: #be2016;
+  --critico-tinte: #fdeceb;
+}
+
+/* En las pantallas se usan estas clases (bg-azul, text-gris, border-linea…), nunca colores fijos. */
+@theme inline {
+  --color-azul: var(--azul);
+  --color-azul-700: var(--azul-700);
+  --color-azul-tinte: var(--azul-tinte);
+  --color-azul-borde: var(--azul-borde);
+  --color-rojo: var(--rojo);
+  --color-rojo-tinte: var(--rojo-tinte);
+  --color-papel: var(--papel);
+  --color-superficie: var(--superficie);
+  --color-tinta: var(--tinta);
+  --color-gris: var(--gris);
+  --color-linea: var(--linea);
+  --color-ok: var(--ok);
+  --color-ok-tinte: var(--ok-tinte);
+  --color-alerta: var(--alerta);
+  --color-alerta-tinte: var(--alerta-tinte);
+  --color-critico: var(--critico);
+  --color-critico-tinte: var(--critico-tinte);
+  --font-titulo: var(--fuente-titulo), system-ui, sans-serif;
+  --font-texto: var(--fuente-texto), system-ui, sans-serif;
+}
+
+body {
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: var(--font-texto);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-titulo);
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 3px solid var(--rojo);
+  outline-offset: 2px;
+}

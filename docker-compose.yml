@@ -1,0 +1,42 @@
+# Servicios locales de NubeCarga. Solo para desarrollo: las claves de aquí no sirven en producción.
+# La base de datos todavía no está definida (MySQL o MariaDB): se agrega cuando se decida.
+name: nubecarga
+
+services:
+  redis:
+    image: redis:8-alpine
+    container_name: nubecarga_redis
+    command: redis-server --appendonly yes
+    ports:
+      - "127.0.0.1:6381:6379"
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Almacenamiento compatible con S3. MinIO ya no publica imágenes que se puedan descargar.
+  almacenamiento:
+    image: versity/versitygw:v1.12.0
+    container_name: nubecarga_almacenamiento
+    entrypoint: ["sh", "-c"]
+    # El depósito «nubecarga» es una carpeta dentro de /data; se crea al arrancar.
+    command: ["mkdir -p /data/nubecarga && exec versitygw --port :7070 --health /health posix /data"]
+    environment:
+      ROOT_ACCESS_KEY: nubecarga_local
+      ROOT_SECRET_KEY: nubecarga_local
+    ports:
+      - "127.0.0.1:9010:7070"
+    volumes:
+      - archivos:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:7070/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  redis:
+  archivos:

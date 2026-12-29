@@ -1,0 +1,13 @@
+# Documentación interna: no se sube
+/docs/privado/
+
+# Secretos
+.env
+.env.*
+!.env.example
+
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
