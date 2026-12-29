@@ -8,7 +8,7 @@ use Illuminate\Mail\Mailables\Envelope;
 
 final class CorreoDeCambio extends Mailable
 {
-    public function __construct(public readonly string $nombre, public readonly string $empresa, public readonly string $que) {}
+    public function __construct(public readonly string $nombre, public readonly string $empresa, public readonly string $que, public readonly bool $esSobreUsted = false) {}
 
     public function envelope(): Envelope
     {

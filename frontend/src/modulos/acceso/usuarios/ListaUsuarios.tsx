@@ -2,11 +2,9 @@
 
 import { useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
-import { Aviso, Boton, Buscador, Etiqueta, Paginacion, Selector, Tabla, Tarjeta, type Columna } from "@/components/ui";
-import { comoErrorDeApi, descargar, type ErrorDeApi } from "@/lib/api";
+import { Boton, Etiqueta, Listado, Selector, type Columna } from "@/components/ui";
 import { fechaCompleta, haceCuanto } from "@/lib/fechas";
 import { useLista } from "@/lib/useLista";
-import { AvisoDeError } from "../AvisoDeError";
 import { PanelDeUsuario } from "./PanelDeUsuario";
 import { ESTADOS, type Opciones, type Usuario } from "./tipos";
 
@@ -23,20 +21,6 @@ export function ListaUsuarios({ opciones, alCambiar }: { opciones?: Opciones; al
   /** «nuevo» invita; un id abre a esa persona. */
   const [abierto, setAbierto] = useState<string>();
   const [hecho, setHecho] = useState<string>();
-  const [exportando, setExportando] = useState(false);
-  const [falla, setFalla] = useState<ErrorDeApi>();
-
-  async function exportar() {
-    setExportando(true);
-    setFalla(undefined);
-    try {
-      await descargar(`/usuarios/exportacion?${lista.consulta}`);
-    } catch (causa) {
-      setFalla(comoErrorDeApi(causa));
-    } finally {
-      setExportando(false);
-    }
-  }
 
   function abrir(id: string) {
     setHecho(undefined);
@@ -55,17 +39,19 @@ export function ListaUsuarios({ opciones, alCambiar }: { opciones?: Opciones; al
   ];
 
   return (
-    <Tarjeta>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-linea px-4 py-3">
-        <h2 className="font-bold">Usuarios de la empresa</h2>
-        <div className="flex flex-wrap gap-2">
-          <Boton tono="linea" tamano="chico" onClick={exportar} cargando={exportando && "Preparando…"} disabled={!lista.meta?.total}>Exportar a Excel</Boton>
-          <Boton tamano="chico" disabled={!opciones} onClick={() => abrir("nuevo")}>Invitar usuario</Boton>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2 border-b border-linea px-4 py-3">
-        <Buscador etiqueta="Buscar por nombre o correo" valor={lista.buscar} alBuscar={lista.escribir} className="w-full sm:w-64" />
+    <Listado
+      titulo="Usuarios de la empresa"
+      lista={lista}
+      columnas={columnas}
+      claveDe={(u) => u.id}
+      cosa={["usuario", "usuarios"]}
+      buscador="Buscar por nombre o correo"
+      exportacion="/usuarios/exportacion"
+      vacio="Ningún usuario coincide con lo que busca. Pruebe con otro nombre o limpie los filtros."
+      hecho={hecho}
+      acciones={<Boton tamano="chico" disabled={!opciones} onClick={() => abrir("nuevo")}>Invitar usuario</Boton>}
+      nota="Cada persona activa su segundo factor desde «Mi cuenta». Los conductores entrarán por su app y los clientes por su portal cuando existan."
+      filtros={<>
         <Selector etiqueta="Rol" etiquetaOculta className="max-sm:w-full" value={lista.filtros.rol} onChange={(e) => lista.filtrar({ rol: e.target.value })}>
           <option value="">Todos los roles</option>
           {opciones?.roles.map((r) => <option key={r.codigo} value={r.codigo}>{r.nombre}</option>)}
@@ -87,36 +73,8 @@ export function ListaUsuarios({ opciones, alCambiar }: { opciones?: Opciones; al
           <option value="INACTIVO">Sin entrar hace más de 30 días</option>
           <option value="NUNCA">Nunca entraron</option>
         </Selector>
-        {lista.hayFiltros && <Boton tono="linea" tamano="chico" onClick={lista.limpiar}>Limpiar filtros</Boton>}
-      </div>
-
-      {hecho && <Aviso tono="ok" className="m-4">{hecho}</Aviso>}
-      {falla && <div className="px-4 pt-4"><AvisoDeError error={falla} /></div>}
-
-      {lista.error && !lista.cargando ? (
-        <div className="p-4">
-          <AvisoDeError error={lista.error} />
-          <Boton tono="linea" tamano="chico" onClick={lista.recargar}>Volver a intentar</Boton>
-        </div>
-      ) : (
-        <>
-          <Tabla
-            descripcion="Usuarios de la empresa"
-            columnas={columnas}
-            filas={lista.filas}
-            claveDe={(u) => u.id}
-            orden={lista.orden}
-            alOrdenar={lista.ordenar}
-            cargando={lista.cargando}
-            vacio="Ningún usuario coincide con lo que busca. Pruebe con otro nombre o limpie los filtros."
-          />
-          {lista.meta && <Paginacion meta={lista.meta} cosa={["usuario", "usuarios"]} alIr={lista.irA} alCambiarTamano={lista.cambiarPorPagina} />}
-        </>
-      )}
-      <p className="border-t border-linea px-4 py-3 text-sm text-gris">
-        El segundo factor se podrá activar pronto. Los conductores entrarán por su app y los clientes por su portal cuando existan.
-      </p>
-
+      </>}
+    >
       {abierto && opciones && (
         <PanelDeUsuario
           key={abierto}
@@ -131,6 +89,6 @@ export function ListaUsuarios({ opciones, alCambiar }: { opciones?: Opciones; al
           }}
         />
       )}
-    </Tarjeta>
+    </Listado>
   );
 }

@@ -25,6 +25,8 @@ final class Auditoria
             'id' => Str::ulid()->toRfc4122(),
             'tenant_id' => $this->contexto->idObligatorio(),
             'usuario_id' => $usuarioId,
+            // El rol de ese momento: puede cambiar después.
+            'rol_codigo' => $usuarioId === null ? null : DB::table('usuario')->join('rol', 'rol.id', '=', 'usuario.rol_id')->where('usuario.id', $usuarioId)->value('rol.codigo'),
             'fecha_hora' => now(),
             'entidad' => $entidad,
             'entidad_id' => $entidadId,

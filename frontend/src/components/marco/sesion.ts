@@ -11,8 +11,8 @@ export type Sesion = {
 export const ContextoSesion = createContext<Sesion | null>(null);
 
 /** Quién ingresó y qué puede hacer. Sirve para mostrar u ocultar; quien decide es la API. */
-export function useSesion(): Sesion & { puede: (permiso: string) => boolean } {
+export function useSesion(): Sesion & { puede: (permiso: string) => boolean; esAdministrador: boolean } {
   const sesion = useContext(ContextoSesion);
   if (!sesion) throw new Error("useSesion solo funciona dentro del panel");
-  return { ...sesion, puede: (permiso) => sesion.permisos.includes(permiso) };
+  return { ...sesion, puede: (permiso) => sesion.permisos.includes(permiso), esAdministrador: sesion.usuario.rol.codigo === "ADMINISTRADOR" };
 }

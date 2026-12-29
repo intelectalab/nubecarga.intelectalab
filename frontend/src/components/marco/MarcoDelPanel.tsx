@@ -9,10 +9,16 @@ import { comoErrorDeApi, pedir, SESION_TERMINADA, type ErrorDeApi } from "@/lib/
 import { ContextoSesion, type Sesion } from "./sesion";
 
 /** Cada módulo agrega aquí su entrada al construirse. Sin permiso no aparece. */
-const MENU: { grupo?: string; entradas: { ruta: string; nombre: string; permiso?: string }[] }[] = [
+const MENU: { grupo?: string; entradas: { ruta: string; nombre: string; permiso?: string; soloAdministrador?: boolean }[] }[] = [
   { entradas: [{ ruta: "/panel", nombre: "Inicio" }] },
-  { grupo: "Gestión", entradas: [{ ruta: "/panel/usuarios", nombre: "Usuarios y roles", permiso: "GESTIONAR_USUARIOS" }] },
+  { grupo: "Gestión", entradas: [
+    { ruta: "/panel/usuarios", nombre: "Usuarios y roles", permiso: "GESTIONAR_USUARIOS" },
+    { ruta: "/panel/sucursales", nombre: "Sucursales", soloAdministrador: true },
+    { ruta: "/panel/auditoria", nombre: "Auditoría", soloAdministrador: true },
+  ] },
 ];
+
+const MI_CUENTA = "/panel/mi-cuenta";
 
 /** Carga de nuevo la página: así no queda en memoria ningún dato de quien salió. */
 function irAlIngreso() {
@@ -52,9 +58,9 @@ export function MarcoDelPanel({ children }: { children: ReactNode }) {
   }
 
   const grupos = MENU
-    .map((g) => ({ ...g, entradas: g.entradas.filter((e) => !e.permiso || sesion?.permisos.includes(e.permiso)) }))
+    .map((g) => ({ ...g, entradas: g.entradas.filter((e) => (!e.permiso || sesion?.permisos.includes(e.permiso)) && (!e.soloAdministrador || sesion?.usuario.rol.codigo === "ADMINISTRADOR")) }))
     .filter((g) => g.entradas.length > 0);
-  const titulo = MENU.flatMap((g) => g.entradas).find((e) => e.ruta === ruta)?.nombre ?? "NubeCarga";
+  const titulo = ruta === MI_CUENTA ? "Mi cuenta" : MENU.flatMap((g) => g.entradas).find((e) => e.ruta === ruta)?.nombre ?? "NubeCarga";
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -87,6 +93,7 @@ export function MarcoDelPanel({ children }: { children: ReactNode }) {
             <div className="border-t border-azul-borde p-4 text-sm lg:mt-auto">
               <p className="font-semibold wrap-break-word">{sesion.usuario.nombre}</p>
               <p className="text-lateral-texto">{sesion.usuario.rol.nombre}</p>
+              <Link href={MI_CUENTA} aria-current={ruta === MI_CUENTA ? "page" : undefined} className="mt-1 inline-flex min-h-8 items-center font-medium text-azul underline underline-offset-4 aria-[current=page]:font-semibold">Mi cuenta</Link>
               <Boton tono="linea" tamano="chico" className="mt-3 w-full" onClick={salir} cargando={saliendo && "Cerrando…"}>Cerrar sesión</Boton>
             </div>
           )}

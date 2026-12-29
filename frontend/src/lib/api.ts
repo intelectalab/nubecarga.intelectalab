@@ -19,6 +19,7 @@ type Opciones = { metodo?: "GET" | "POST" | "PUT" | "DELETE"; datos?: unknown };
 
 export type Meta = { pagina: number; paginas: number; por_pagina: number; total: number };
 
+
 async function llamar(ruta: string, { metodo = "GET", datos }: Opciones): Promise<Response> {
   let respuesta: Response;
   try {

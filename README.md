@@ -96,3 +96,8 @@ Las pruebas usan `nubecarga_prueba` y se niegan a correr en otra base.
 cd backend && php artisan test && vendor/bin/pint --test
 cd frontend && npm run lint && npm run typecheck && npm run build
 ```
+
+## Segundo factor
+
+- Las claves del segundo factor se guardan cifradas con `APP_KEY`. Si esa llave se pierde o se cambia sin conservar la anterior en `APP_PREVIOUS_KEYS`, nadie podrá usar su segundo factor. Guárdela aparte de los respaldos de la base.
+- Si el único administrador de una empresa pierde su celular y sus códigos de respaldo, confirme quién es y ejecute en `backend/`: `php artisan usuario:quitar-segundo-factor correo@empresa.pe`.

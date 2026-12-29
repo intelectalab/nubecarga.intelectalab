@@ -15,6 +15,7 @@ return [
     // Un ingreso rechazado tarda al menos esto. Debe superar lo que tarda revisar una contraseña en el servidor.
     'demora_minima_ms' => (int) env('INGRESO_DEMORA_MS', 600),
 
+    'segundo_factor_minutos' => 5, // para escribir el código después de la contraseña
     'recuperacion_minutos' => 60,
     'invitacion_dias' => 7,
 

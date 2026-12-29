@@ -12,6 +12,7 @@ use App\Modulos\Acceso\Infraestructura\EnviarInvitacion;
 use App\Modulos\Acceso\Infraestructura\Modelos\EnlaceAcceso;
 use App\Modulos\Acceso\Infraestructura\Modelos\PermisoEmpresa;
 use App\Modulos\Acceso\Infraestructura\Modelos\Rol;
+use App\Modulos\Acceso\Infraestructura\Modelos\Sucursal;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use App\Modulos\Acceso\Infraestructura\Modelos\UsuarioPermiso;
 use App\Modulos\Acceso\Infraestructura\Modelos\UsuarioSucursal;
@@ -29,6 +30,7 @@ final class GestionDeUsuarios
     public function __construct(
         private readonly Permisos $permisos,
         private readonly Sesiones $sesiones,
+        private readonly SegundosFactores $factores,
         private readonly Auditoria $auditoria,
     ) {}
 
@@ -150,6 +152,23 @@ final class GestionDeUsuarios
         });
     }
 
+    /** Por ejemplo, si perdió el celular. Después puede volver a activarlo. */
+    public function quitarSegundoFactor(string $id, Request $request): void
+    {
+        $this->enTurno($request, function (Usuario $actor) use ($id, $request): void {
+            $usuario = $this->encontrar($actor, $id);
+            if ($usuario->id === $actor->id) {
+                throw new ErrorDeNegocio('ES_USTED', 'Desactive su propio segundo factor desde «Mi cuenta».', 403);
+            }
+            if (! $this->factores->borrar($usuario)) {
+                throw new ErrorDeNegocio('SEGUNDO_FACTOR_INACTIVO', "{$usuario->nombre} no tiene el segundo factor activado.", 409);
+            }
+            $cerradas = $this->sesiones->cerrarTodas($usuario);
+            $this->registrar('QUITO_SEGUNDO_FACTOR', $usuario, ['segundo_factor' => true], ['segundo_factor' => false, 'sesiones_cerradas' => $cerradas], $request);
+            AvisarCambioDeAcceso::dispatch($actor->tenant_id, $actor->id, "quitó el segundo factor de {$usuario->nombre} ({$usuario->email})", $usuario->id)->afterCommit();
+        });
+    }
+
     public function cerrarSesiones(string $id, Request $request): int
     {
         return $this->enTurno($request, function (Usuario $actor) use ($id, $request): int {
@@ -232,6 +251,10 @@ final class GestionDeUsuarios
 
         if (! $datos->todasLasSucursales && $datos->sucursales === []) {
             throw new ErrorDeNegocio('FALTA_SUCURSAL', 'Elija al menos una sucursal, o marque todas.', 422, 'sucursales');
+        }
+        // Se revisa dentro del turno: pudieron quitarla después de abrir el formulario.
+        if (Sucursal::whereKey($datos->sucursalesQueCuentan())->count() !== count($datos->sucursalesQueCuentan())) {
+            throw new ErrorDeNegocio('SUCURSAL_NO_EXISTE', 'Una de las sucursales ya no existe. Recargue la página.', 422, 'sucursales');
         }
         if (! $actor->todas_las_sucursales) {
             $propias = $actor->sucursales()->pluck('sucursal.id')->all();

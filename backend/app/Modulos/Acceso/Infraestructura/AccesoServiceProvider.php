@@ -5,7 +5,9 @@ namespace App\Modulos\Acceso\Infraestructura;
 use App\Modulos\Acceso\Aplicacion\Sesiones;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use App\Modulos\Acceso\Interfaz\CrearEmpresaCommand;
+use App\Modulos\Acceso\Interfaz\ExigirAdministrador;
 use App\Modulos\Acceso\Interfaz\ExigirPermiso;
+use App\Modulos\Acceso\Interfaz\QuitarSegundoFactorCommand;
 use App\Modulos\Acceso\Interfaz\SesionController;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -19,9 +21,10 @@ final class AccesoServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadViewsFrom(__DIR__.'/Correos', 'acceso');
-        $this->commands([CrearEmpresaCommand::class]);
+        $this->commands([CrearEmpresaCommand::class, QuitarSegundoFactorCommand::class]);
 
         Route::aliasMiddleware('permiso', ExigirPermiso::class);
+        Route::aliasMiddleware('administrador', ExigirAdministrador::class);
 
         Auth::viaRequest('sesion-nubecarga', function (Request $request): ?Usuario {
             $acceso = $request->cookie(SesionController::ACCESO);

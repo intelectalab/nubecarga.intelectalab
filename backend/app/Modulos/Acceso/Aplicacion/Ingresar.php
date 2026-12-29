@@ -24,13 +24,14 @@ final class Ingresar
         private readonly ContextoTenant $contexto,
         private readonly ControlDeIntentos $intentos,
         private readonly Sesiones $sesiones,
+        private readonly SegundosFactores $factores,
         private readonly Auditoria $auditoria,
     ) {}
 
     /** Todo rechazo tarda lo mismo: la demora no revela si el correo existe. */
-    public function ejecutar(string $correo, #[\SensitiveParameter] string $clave, Request $request): CodigosDeSesion
+    public function ejecutar(string $correo, #[\SensitiveParameter] string $clave, Request $request): CodigosDeSesion|IngresoPendiente
     {
-        return (new Timebox)->call(function (Timebox $tiempo) use ($correo, $clave, $request): CodigosDeSesion {
+        return (new Timebox)->call(function (Timebox $tiempo) use ($correo, $clave, $request): CodigosDeSesion|IngresoPendiente {
             $codigos = $this->comprobar($correo, $clave, $request);
             $tiempo->returnEarly();
 
@@ -38,7 +39,7 @@ final class Ingresar
         }, config('acceso.demora_minima_ms') * 1000);
     }
 
-    private function comprobar(string $correo, #[\SensitiveParameter] string $clave, Request $request): CodigosDeSesion
+    private function comprobar(string $correo, #[\SensitiveParameter] string $clave, Request $request): CodigosDeSesion|IngresoPendiente
     {
         $correo = Usuario::normalizarCorreo($correo);
         $ip = $request->ip();
@@ -65,9 +66,12 @@ final class Ingresar
             throw new ErrorDeNegocio('ACCESO_SUSPENDIDO', 'Su acceso está suspendido. Comuníquese con el administrador de su empresa.', 403);
         }
 
-        return DB::transaction(function () use ($usuario, $clave, $request): CodigosDeSesion {
+        return DB::transaction(function () use ($usuario, $clave, $request): CodigosDeSesion|IngresoPendiente {
             if (Hash::needsRehash($usuario->password_hash)) {
-                $usuario->forceFill(['password_hash' => Hash::make($clave)]);
+                $usuario->forceFill(['password_hash' => Hash::make($clave)])->save();
+            }
+            if ($this->factores->activo($usuario) !== null) {
+                return $this->factores->dejarPendiente($usuario);
             }
             $codigos = $this->sesiones->abrir($usuario, $request);
             $this->auditoria->registrar('INGRESO', 'usuario', $usuario->id, $usuario->id, request: $request);

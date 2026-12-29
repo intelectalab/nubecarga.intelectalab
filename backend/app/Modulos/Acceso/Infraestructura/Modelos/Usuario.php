@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Usuario extends Model implements Authenticatable
@@ -51,6 +52,12 @@ class Usuario extends Model implements Authenticatable
     public function sucursales(): BelongsToMany
     {
         return $this->belongsToMany(Sucursal::class, 'usuario_sucursal')->wherePivotNull('deleted_at');
+    }
+
+    /** Solo el confirmado: uno a medio activar no cuenta. */
+    public function segundoFactor(): HasOne
+    {
+        return $this->hasOne(SegundoFactor::class)->whereNotNull('confirmado_en');
     }
 
     public function sesiones(): HasMany

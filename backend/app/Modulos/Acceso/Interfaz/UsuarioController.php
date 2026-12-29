@@ -4,6 +4,7 @@ namespace App\Modulos\Acceso\Interfaz;
 
 use App\Compartido\Auditoria\Auditoria;
 use App\Compartido\Excel\LibroExcel;
+use App\Compartido\Http\Lista;
 use App\Modulos\Acceso\Aplicacion\DatosDeUsuario;
 use App\Modulos\Acceso\Aplicacion\GestionDeUsuarios;
 use App\Modulos\Acceso\Aplicacion\Permisos;
@@ -31,13 +32,8 @@ final class UsuarioController
     public function listar(Request $request): JsonResponse
     {
         $filtros = $this->filtros($request);
-        $pagina = $this->lista->consulta($request->user(), $filtros)
-            ->paginate($filtros['por_pagina'] ?? 20, page: $filtros['pagina'] ?? 1);
 
-        return new JsonResponse([
-            'data' => array_map($this->fila(...), $pagina->items()),
-            'meta' => ['pagina' => $pagina->currentPage(), 'paginas' => $pagina->lastPage(), 'por_pagina' => $pagina->perPage(), 'total' => $pagina->total()],
-        ]);
+        return Lista::responder($this->lista->consulta($request->user(), $filtros), $filtros, $this->fila(...));
     }
 
     public function resumen(Request $request): JsonResponse
@@ -75,7 +71,7 @@ final class UsuarioController
 
     public function ver(Request $request, string $id): JsonResponse
     {
-        $usuario = Usuario::with('rol', 'sucursales')->withCount('sesionesAbiertas')->visiblePara($request->user())->findOrFail($id);
+        $usuario = Usuario::with('rol', 'sucursales')->withCount('sesionesAbiertas')->withExists('segundoFactor')->visiblePara($request->user())->findOrFail($id);
 
         return $this->datos($this->fila($usuario) + [
             'excepciones' => (object) $this->permisos->excepciones($usuario),
@@ -118,6 +114,13 @@ final class UsuarioController
         return $this->datos([]);
     }
 
+    public function quitarSegundoFactor(Request $request, string $id): JsonResponse
+    {
+        $this->gestion->quitarSegundoFactor($id, $request);
+
+        return $this->datos([]);
+    }
+
     public function cerrarSesiones(Request $request, string $id): JsonResponse
     {
         return $this->datos(['cerradas' => $this->gestion->cerrarSesiones($id, $request)]);
@@ -138,7 +141,7 @@ final class UsuarioController
             $usuarios->map(fn (Usuario $u) => [
                 $u->nombre, $u->email, $u->rol->nombre,
                 $u->todas_las_sucursales ? 'Todas' : $u->sucursales->sortBy('nombre')->implode('nombre', ', '),
-                $u->ultimo_acceso?->setTimezone('America/Lima'), 'Sin activar', self::ESTADOS[$u->estado],
+                $u->ultimo_acceso?->setTimezone('America/Lima'), $u->segundo_factor_exists ? 'Activo' : 'Sin activar', self::ESTADOS[$u->estado],
             ]),
         );
     }
@@ -153,7 +156,7 @@ final class UsuarioController
             'todas_las_sucursales' => $u->todas_las_sucursales,
             'sucursales' => $u->sucursales->sortBy('nombre')->values()->map(fn (Sucursal $s) => ['id' => $s->id, 'nombre' => $s->nombre]),
             'ultimo_acceso' => $u->ultimo_acceso?->toIso8601String(),
-            'segundo_factor' => false, // Llega en la tanda 3.
+            'segundo_factor' => $u->segundo_factor_exists,
             'estado' => $u->estado,
             'sesiones_abiertas' => $u->sesiones_abiertas_count,
         ];
@@ -161,16 +164,11 @@ final class UsuarioController
 
     private function filtros(Request $request): array
     {
-        return $request->validate([
-            'buscar' => ['nullable', 'string', 'max:100'],
+        return $request->validate(Lista::reglas(array_keys(ListaDeUsuarios::ORDENES)) + [
             'rol' => ['nullable', Rule::enum(RolBase::class)],
             'sucursal' => ['nullable', 'uuid'],
             'estado' => ['nullable', Rule::in(array_keys(self::ESTADOS))],
             'acceso' => ['nullable', Rule::in(['HOY', 'SEMANA', 'INACTIVO', 'NUNCA'])],
-            'orden' => ['nullable', Rule::in(array_keys(ListaDeUsuarios::ORDENES))],
-            'direccion' => ['nullable', Rule::in(['asc', 'desc'])],
-            'pagina' => ['nullable', 'integer', 'min:1', 'max:100000'],
-            'por_pagina' => ['nullable', 'integer', Rule::in([10, 20, 50, 100])],
         ]);
     }
 

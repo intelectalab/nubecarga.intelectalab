@@ -10,6 +10,6 @@
         {{ $que }}
     </td></tr>
     <tr><td style="{{ $letra }}padding:18px 28px 28px 28px;font-size:14px;line-height:22px;color:#5b6778">
-        Le avisamos porque es administrador de {{ $empresa }}. Si no esperaba este cambio, revíselo en «Usuarios y roles».
+        {{ $esSobreUsted ? 'Le avisamos porque es sobre su cuenta. Puede volver a activarlo en «Mi cuenta». Si no lo pidió, comuníquese con el administrador de su empresa.' : "Le avisamos porque es administrador de {$empresa}. Si no esperaba este cambio, revíselo en «Usuarios y roles»." }}
     </td></tr>
 @endsection

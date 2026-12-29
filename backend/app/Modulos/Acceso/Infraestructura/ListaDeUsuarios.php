@@ -2,6 +2,7 @@
 
 namespace App\Modulos\Acceso\Infraestructura;
 
+use App\Compartido\Http\Lista;
 use App\Modulos\Acceso\Infraestructura\Modelos\Sesion;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,16 +22,9 @@ final class ListaDeUsuarios
     public function consulta(Usuario $actor, array $filtros): Builder
     {
         $consulta = Usuario::query()->select('usuario.*')->join('rol', 'rol.id', '=', 'usuario.rol_id')
-            ->with('rol', 'sucursales')->withCount('sesionesAbiertas')->visiblePara($actor);
+            ->with('rol', 'sucursales')->withCount('sesionesAbiertas')->withExists('segundoFactor')->visiblePara($actor);
 
-        if ($texto = trim($filtros['buscar'] ?? '')) {
-            // Sin tildes ni mayúsculas: «perez» encuentra a «Pérez».
-            $patron = '%'.addcslashes($texto, '\\%_').'%';
-            $limpio = fn (string $x) => "translate(lower({$x}), 'áéíóúüñ', 'aeiouun')";
-            $consulta->where(fn (Builder $c) => $c
-                ->whereRaw($limpio('usuario.nombre').' LIKE '.$limpio('?'), [$patron])
-                ->orWhereRaw($limpio('usuario.email').' LIKE '.$limpio('?'), [$patron]));
-        }
+        Lista::buscar($consulta, $filtros['buscar'] ?? null, ['usuario.nombre', 'usuario.email']);
         if ($rol = $filtros['rol'] ?? null) {
             $consulta->where('rol.codigo', $rol);
         }
@@ -49,10 +43,9 @@ final class ListaDeUsuarios
             default => null,
         };
 
-        $columna = self::ORDENES[$filtros['orden'] ?? 'nombre'];
-        $direccion = ($filtros['direccion'] ?? 'asc') === 'desc' ? 'desc' : 'asc';
+        Lista::ordenar($consulta, self::ORDENES[$filtros['orden'] ?? 'nombre'], $filtros['direccion'] ?? 'asc', 'usuario.id');
 
-        return $consulta->orderByRaw("{$columna} {$direccion} NULLS LAST")->orderBy('usuario.id');
+        return $consulta;
     }
 
     public function resumen(Usuario $actor): array
@@ -65,7 +58,7 @@ final class ListaDeUsuarios
             'roles' => $visibles()->where('estado', 'ACTIVO')->distinct()->count('rol_id'),
             'administradores' => $visibles()->where('estado', 'ACTIVO')->whereRelation('rol', 'codigo', 'ADMINISTRADOR')->count(),
             'ultimo_acceso' => $ultimo === null ? null : ['nombre' => $ultimo->nombre, 'fecha' => $ultimo->ultimo_acceso->toIso8601String()],
-            'fallidos_24h' => DB::table('log_auditoria')->whereIn('accion', ['INGRESO_FALLIDO', 'INGRESO_EN_PAUSA'])
+            'fallidos_24h' => DB::table('log_auditoria')->whereIn('accion', ['INGRESO_FALLIDO', 'INGRESO_EN_PAUSA', 'SEGUNDO_FACTOR_FALLIDO'])
                 ->where('tenant_id', $actor->tenant_id)->where('fecha_hora', '>=', now()->subDay())
                 ->whereIn('usuario_id', $visibles()->select('usuario.id'))->count(),
             'sesiones_abiertas' => Sesion::whereNull('revocada_en')->where('vence', '>', now())

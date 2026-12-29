@@ -8,6 +8,7 @@ export { Confirmacion } from "./Confirmacion";
 export { Dialogo } from "./Dialogo";
 export { Etiqueta } from "./Etiqueta";
 export { Indicador } from "./Indicador";
+export { Listado } from "./Listado";
 export { Paginacion } from "./Paginacion";
 export { Selector } from "./Selector";
 export { Tabla, type Columna } from "./Tabla";

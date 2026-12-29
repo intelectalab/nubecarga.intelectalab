@@ -8,9 +8,14 @@ const TONOS = {
   neutro: "border border-linea bg-papel text-gris",
 };
 
-export function Etiqueta({ tono = "neutro", children }: { tono?: keyof typeof TONOS; children: ReactNode }) {
+export function Etiqueta({ tono = "neutro", ajustar = false, children }: {
+  tono?: keyof typeof TONOS;
+  /** Para textos largos: puede ocupar varias líneas. */
+  ajustar?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${TONOS[tono]}`}>
+    <span className={`inline-block px-2.5 py-0.5 text-xs font-semibold ${ajustar ? "rounded" : "rounded-full whitespace-nowrap"} ${TONOS[tono]}`}>
       {children}
     </span>
   );

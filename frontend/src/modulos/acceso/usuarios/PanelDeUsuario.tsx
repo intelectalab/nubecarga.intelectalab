@@ -8,7 +8,7 @@ import { AvisoDeError } from "../AvisoDeError";
 import { FormularioUsuario, type DatosDeUsuario } from "./FormularioUsuario";
 import type { Opciones, UsuarioConExcepciones } from "./tipos";
 
-type Vista = "datos" | "suspender" | "reactivar" | "sesiones";
+type Vista = "datos" | "suspender" | "reactivar" | "sesiones" | "factor";
 
 /** Invita a una persona o abre a una que ya existe, con todo lo que se puede hacer sobre ella. */
 export function PanelDeUsuario({ id, opciones, alCerrar, alTerminar }: {
@@ -92,11 +92,14 @@ export function PanelDeUsuario({ id, opciones, alCerrar, alTerminar }: {
                     {usuario.sesiones_abiertas === 0 ? "Sin sesiones abiertas" : `Cerrar sesiones (${usuario.sesiones_abiertas})`}
                   </Boton>
                 )}
+                {usuario.segundo_factor && (
+                  <Boton tono="linea" tamano="chico" disabled={esUsted} onClick={() => cambiarVista("factor")}>Quitar segundo factor</Boton>
+                )}
                 {usuario.estado === "SUSPENDIDO"
                   ? <Boton tono="linea" tamano="chico" onClick={() => cambiarVista("reactivar")}>Reactivar</Boton>
                   : <Boton tono="linea" tamano="chico" disabled={esUsted} onClick={() => cambiarVista("suspender")}>Suspender</Boton>}
               </div>
-              {esUsted && <p className="mt-3 text-sm text-gris">No puede suspenderse a sí mismo. Pídalo a otro administrador.</p>}
+              {esUsted && <p className="mt-3 text-sm text-gris">No puede suspenderse a sí mismo. Pídalo a otro administrador.{usuario.segundo_factor && " Su segundo factor se desactiva desde «Mi cuenta»."}</p>}
             </section>
           )}
         </div>
@@ -118,6 +121,16 @@ export function PanelDeUsuario({ id, opciones, alCerrar, alTerminar }: {
         })}>
           <p className="font-semibold">¿Reactivar a {nombre}?</p>
           <p>Recuperará el mismo rol, sucursales y permisos. Si nunca creó su contraseña, le enviaremos otra invitación.</p>
+        </Confirmacion>
+      )}
+      {usuario && vista === "factor" && (
+        <Confirmacion {...confirmar} peligro accion="Quitar" enCurso="Quitando…" alConfirmar={() => hacer("confirmar", async () => {
+          await pedir(`${ruta}/segundo-factor`, { metodo: "DELETE" });
+          return `${nombre} ya no usa segundo factor. Le avisamos por correo.`;
+        })}>
+          <p className="font-semibold">¿Quitar el segundo factor de {nombre}?</p>
+          <p>Desde ahora entrará solo con su contraseña: si alguien la conoce, podrá usar su cuenta. Se cerrarán sus sesiones y podrá activarlo otra vez cuando quiera.</p>
+          <p>Hágalo solo si está seguro de que se lo pidió esa persona, por ejemplo porque perdió el celular.</p>
         </Confirmacion>
       )}
       {usuario && vista === "sesiones" && (
