@@ -15,9 +15,11 @@ export class ErrorDeApi extends Error {
 
 const SIN_CONEXION = "No se pudo conectar con NubeCarga. Revise su internet y vuelva a intentar.";
 
-type Opciones = { metodo?: "GET" | "POST" | "DELETE"; datos?: unknown };
+type Opciones = { metodo?: "GET" | "POST" | "PUT" | "DELETE"; datos?: unknown };
 
-async function enviar<T>(ruta: string, { metodo = "GET", datos }: Opciones): Promise<T> {
+export type Meta = { pagina: number; paginas: number; por_pagina: number; total: number };
+
+async function llamar(ruta: string, { metodo = "GET", datos }: Opciones): Promise<Response> {
   let respuesta: Response;
   try {
     respuesta = await fetch(`/api/v1${ruta}`, {
@@ -30,10 +32,20 @@ async function enviar<T>(ruta: string, { metodo = "GET", datos }: Opciones): Pro
     throw new ErrorDeApi("SIN_CONEXION", SIN_CONEXION);
   }
 
+  if (respuesta.ok) return respuesta;
   const cuerpo = await respuesta.json().catch(() => null);
-  if (respuesta.ok && cuerpo) return cuerpo.data as T;
   if (cuerpo?.error) throw new ErrorDeApi(cuerpo.error.codigo, cuerpo.error.mensaje, cuerpo.error.campo);
   throw new ErrorDeApi("SIN_CONEXION", SIN_CONEXION);
+}
+
+async function enviarCompleto<T>(ruta: string, opciones: Opciones): Promise<{ data: T; meta: Meta }> {
+  const cuerpo = await (await llamar(ruta, opciones)).json().catch(() => null);
+  if (!cuerpo) throw new ErrorDeApi("SIN_CONEXION", SIN_CONEXION);
+  return cuerpo;
+}
+
+async function enviar<T>(ruta: string, opciones: Opciones): Promise<T> {
+  return (await enviarCompleto<T>(ruta, opciones)).data;
 }
 
 let renovacion: Promise<void> | undefined;
@@ -52,15 +64,42 @@ function renovarSesion(): Promise<void> {
 /** Para pantallas sin sesión, como el ingreso. */
 export const pedirSinSesion = enviar;
 
-/** Para pantallas con sesión: si venció el acceso corto, la renueva y repite la petición una vez. */
-export async function pedir<T>(ruta: string, opciones: Opciones = {}): Promise<T> {
+export const SESION_TERMINADA = "nubecarga:sesion-terminada";
+
+/** Si venció el acceso corto, renueva la sesión y repite una vez. Si ya no hay sesión, avisa al marco para volver al ingreso. */
+async function conSesion<R>(accion: () => Promise<R>): Promise<R> {
   try {
-    return await enviar<T>(ruta, opciones);
+    try {
+      return await accion();
+    } catch (error) {
+      if (!(error instanceof ErrorDeApi && error.codigo === "SESION_REQUERIDA")) throw error;
+      await renovarSesion();
+      return await accion();
+    }
   } catch (error) {
-    if (!(error instanceof ErrorDeApi && error.codigo === "SESION_REQUERIDA")) throw error;
-    await renovarSesion();
-    return enviar<T>(ruta, opciones);
+    if (error instanceof ErrorDeApi && error.codigo === "SESION_REQUERIDA") window.dispatchEvent(new Event(SESION_TERMINADA));
+    throw error;
   }
+}
+
+/** Para pantallas con sesión. */
+export function pedir<T>(ruta: string, opciones: Opciones = {}): Promise<T> {
+  return conSesion(() => enviar<T>(ruta, opciones));
+}
+
+/** Una página de una lista, con su total. */
+export function pedirLista<T>(ruta: string): Promise<{ data: T[]; meta: Meta }> {
+  return conSesion(() => enviarCompleto<T[]>(ruta, {}));
+}
+
+/** Guarda en el equipo un archivo generado por la API. */
+export async function descargar(ruta: string): Promise<void> {
+  const respuesta = await conSesion(() => llamar(ruta, {}));
+  const nombre = /filename="?([^";]+)/.exec(respuesta.headers.get("Content-Disposition") ?? "")?.[1] ?? "nubecarga.xlsx";
+  const direccion = URL.createObjectURL(await respuesta.blob());
+  const enlace = Object.assign(document.createElement("a"), { href: direccion, download: nombre });
+  enlace.click();
+  setTimeout(() => URL.revokeObjectURL(direccion), 1000);
 }
 
 export function comoErrorDeApi(error: unknown): ErrorDeApi {

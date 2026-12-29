@@ -6,6 +6,7 @@ use App\Compartido\Http\ErrorDeNegocio;
 use App\Compartido\Http\RespuestaDeError;
 use App\Modulos\Acceso\Aplicacion\CodigosDeSesion;
 use App\Modulos\Acceso\Aplicacion\Ingresar;
+use App\Modulos\Acceso\Aplicacion\Permisos;
 use App\Modulos\Acceso\Aplicacion\ResultadoDeRenovacion;
 use App\Modulos\Acceso\Aplicacion\Sesiones;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
@@ -43,19 +44,21 @@ final class SesionController
         };
     }
 
-    public function actual(Request $request): JsonResponse
+    public function actual(Request $request, Permisos $permisos): JsonResponse
     {
         /** @var Usuario $usuario */
         $usuario = $request->user();
 
         return new JsonResponse(['data' => [
             'usuario' => [
+                'id' => $usuario->id,
                 'nombre' => $usuario->nombre,
                 'correo' => $usuario->email,
                 'rol' => ['codigo' => $usuario->rol->codigo, 'nombre' => $usuario->rol->nombre],
                 'todas_las_sucursales' => $usuario->todas_las_sucursales,
                 'sucursales' => $usuario->sucursales()->orderBy('nombre')->pluck('nombre'),
             ],
+            'permisos' => $permisos->de($usuario),
             'empresa' => ['nombre' => $usuario->tenant->nombre(), 'ruc' => $usuario->tenant->ruc],
         ], 'meta' => (object) []]);
     }

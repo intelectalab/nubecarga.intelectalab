@@ -52,7 +52,7 @@ final class Ingresar
         if ($tenant !== null) {
             $this->contexto->fijar($tenant);
         }
-        $usuario = $tenant === null ? null : Usuario::with('tenant')->where('email', $correo)->first();
+        $usuario = $tenant === null ? null : Usuario::with('tenant', 'rol')->where('email', $correo)->first();
 
         // Siempre se revisa una contraseña, exista o no el correo: así la demora no lo revela.
         $correcta = Hash::check($clave, $usuario?->password_hash ?? $this->huellaSenuelo());

@@ -22,6 +22,9 @@
   --alerta-texto: #6b4a09;
   --critico: #be2016;
   --critico-tinte: #fdeceb;
+  --lateral: #e7eef9;
+  --lateral-activo: #dae5f5;
+  --lateral-texto: #3c4a5f;
 }
 
 /* En las pantallas se usan estas clases (bg-azul, text-gris, border-linea…), nunca colores fijos. */
@@ -45,8 +48,16 @@
   --color-alerta-texto: var(--alerta-texto);
   --color-critico: var(--critico);
   --color-critico-tinte: var(--critico-tinte);
+  --color-lateral: var(--lateral);
+  --color-lateral-activo: var(--lateral-activo);
+  --color-lateral-texto: var(--lateral-texto);
   --font-titulo: var(--fuente-titulo), system-ui, sans-serif;
   --font-texto: var(--fuente-texto), system-ui, sans-serif;
+}
+
+/* Con una ventana abierta, la página de atrás no se desplaza. */
+html:has(dialog[open]) {
+  overflow: hidden;
 }
 
 body {

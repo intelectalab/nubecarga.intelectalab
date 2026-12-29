@@ -1,0 +1,106 @@
+"use client";
+
+import type { ReactNode } from "react";
+import type { Orden } from "@/lib/useLista";
+import { Selector } from "./Selector";
+
+export type Columna<T> = {
+  clave: string;
+  titulo: string;
+  celda: (fila: T) => ReactNode;
+  ordenable?: boolean;
+  /** Columna de botones: su título solo lo oyen los lectores de pantalla. */
+  acciones?: boolean;
+};
+
+type Props<T> = {
+  /** Qué contiene, para lectores de pantalla. */
+  descripcion: string;
+  columnas: Columna<T>[];
+  filas?: T[];
+  claveDe: (fila: T) => string;
+  orden?: Orden;
+  alOrdenar?: (orden: Orden) => void;
+  cargando?: boolean;
+  vacio?: ReactNode;
+  /** Sin espacio, cada fila pasa a ser una ficha. En false se desplaza de lado con la primera columna fija. */
+  apilar?: boolean;
+};
+
+export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, alOrdenar, cargando = false, vacio, apilar = true }: Props<T>) {
+  if (!filas) return <p role="status" className="px-4 py-10 text-center text-gris">Cargando…</p>;
+  if (filas.length === 0 && !cargando) return <div className="px-4 py-10 text-center text-gris">{vacio}</div>;
+
+  // Al apilar cambia el «display» y algunos navegadores olvidan que es una tabla: por eso los «role».
+  const a = apilar;
+  return (
+    <div className="@container">
+      {a && orden && alOrdenar && (
+        <Selector
+          etiqueta="Ordenar por"
+          etiquetaOculta
+          className="border-b border-linea px-4 py-3 @4xl:hidden"
+          value={`${orden.clave} ${orden.direccion}`}
+          onChange={(e) => {
+            const [clave, direccion] = e.target.value.split(" ");
+            alOrdenar({ clave, direccion: direccion as Orden["direccion"] });
+          }}
+        >
+          {columnas.filter((c) => c.ordenable).flatMap((c) => [
+            <option key={`${c.clave} asc`} value={`${c.clave} asc`}>Ordenar por {c.titulo.toLowerCase()}, ascendente</option>,
+            <option key={`${c.clave} desc`} value={`${c.clave} desc`}>Ordenar por {c.titulo.toLowerCase()}, descendente</option>,
+          ])}
+        </Selector>
+      )}
+      <div className="relative overflow-x-auto" {...(!a && { tabIndex: 0, role: "region", "aria-label": descripcion })}>
+        <table role="table" aria-label={descripcion} aria-busy={cargando} className={`w-full text-left text-sm ${a ? "@max-4xl:block" : "min-w-3xl"} ${cargando ? "opacity-60" : ""}`}>
+          <thead role="rowgroup" className={a ? "@max-4xl:sr-only" : ""}>
+            <tr role="row" className="border-b border-linea bg-papel text-gris">
+              {columnas.map((c, i) => {
+                const activa = orden?.clave === c.clave;
+                return (
+                  <th
+                    key={c.clave}
+                    role="columnheader"
+                    scope="col"
+                    aria-sort={activa ? (orden.direccion === "asc" ? "ascending" : "descending") : undefined}
+                    className={`px-4 py-2 font-semibold whitespace-nowrap ${!a && i === 0 ? "sticky left-0 bg-papel" : ""}`}
+                  >
+                    {c.acciones ? <span className="sr-only">{c.titulo}</span> : c.ordenable && alOrdenar ? (
+                      <button
+                        type="button"
+                        onClick={() => alOrdenar({ clave: c.clave, direccion: activa && orden.direccion === "asc" ? "desc" : "asc" })}
+                        className="-mx-1 flex min-h-8 items-center gap-1 rounded px-1 hover:text-azul"
+                      >
+                        {c.titulo}
+                        <span aria-hidden className={activa ? "text-azul" : "opacity-50"}>{activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}</span>
+                      </button>
+                    ) : c.titulo}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody role="rowgroup" className={a ? "@max-4xl:block" : ""}>
+            {filas.map((fila) => (
+              <tr role="row" key={claveDe(fila)} className={`border-b border-linea last:border-b-0 ${a ? "@max-4xl:grid @max-4xl:gap-x-6 @max-4xl:gap-y-2 @max-4xl:p-4 @xl:grid-cols-2" : ""}`}>
+                {columnas.map((c, i) => (
+                  <td
+                    key={c.clave}
+                    role="cell"
+                    className={a
+                      ? `min-w-0 @4xl:px-4 @4xl:py-2.5 ${c.acciones ? "@4xl:text-right" : "@max-4xl:grid @max-4xl:grid-cols-[7.5rem_minmax(0,1fr)] @max-4xl:gap-2"}`
+                      : `px-4 py-2.5 ${i === 0 ? "sticky left-0 max-w-44 bg-superficie sm:max-w-none" : ""}`}
+                  >
+                    {a && !c.acciones && <span aria-hidden className="text-gris @4xl:hidden">{c.titulo}</span>}
+                    <div className="min-w-0 wrap-break-word">{c.celda(fila)}</div>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

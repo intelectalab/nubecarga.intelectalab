@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 const TONOS = {
+  info: "bg-azul-tinte text-azul",
   ok: "bg-ok-tinte text-ok",
   alerta: "bg-alerta-tinte text-alerta",
   critico: "bg-critico-tinte text-critico",

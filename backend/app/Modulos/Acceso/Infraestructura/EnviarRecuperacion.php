@@ -27,14 +27,11 @@ final class EnviarRecuperacion implements ShouldBeEncrypted, ShouldQueue
             return;
         }
 
-        $contexto->fijar($tenant);
-        try {
-            $usuario = Usuario::with('tenant')->where('email', $this->correo)->first();
+        $contexto->durante($tenant, function () use ($enlaces): void {
+            $usuario = Usuario::with('tenant', 'rol')->where('email', $this->correo)->first();
             if ($usuario?->puedeIngresar()) {
                 $enlaces->enviar($usuario, 'RECUPERACION');
             }
-        } finally {
-            $contexto->limpiar();
-        }
+        });
     }
 }

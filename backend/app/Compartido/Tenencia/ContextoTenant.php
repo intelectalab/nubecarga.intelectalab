@@ -39,6 +39,25 @@ final class ContextoTenant
         $this->cambiar(null);
     }
 
+    /**
+     * Trabaja con una empresa y al terminar vuelve a la que había. Para tareas en cola.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $accion
+     * @return T
+     */
+    public function durante(string $id, callable $accion): mixed
+    {
+        $anterior = $this->id;
+        $this->fijar($id);
+        try {
+            return $accion();
+        } finally {
+            $this->cambiar($anterior);
+        }
+    }
+
     /** Vuelve a fijar la empresa cuando la conexión se abre o se reabre. */
     public function aplicarA(Connection $conexion): void
     {
