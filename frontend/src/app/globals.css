@@ -66,6 +66,13 @@ body {
   font-family: var(--font-texto);
 }
 
+/* La manito en todo botón que se puede pulsar. */
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
 h1, h2, h3, h4 {
   font-family: var(--font-titulo);
   text-wrap: balance;

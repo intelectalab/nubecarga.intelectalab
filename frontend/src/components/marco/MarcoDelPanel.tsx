@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Aviso, AvisosFlotantes } from "@/components/ui";
 import { comoErrorDeApi, pedir, SESION_TERMINADA, type ErrorDeApi } from "@/lib/api";
 import { tituloDe } from "./menu";
+import { MenuDeCuenta } from "./MenuDeCuenta";
 import { MenuLateral } from "./MenuLateral";
 import { ContextoSesion, type Sesion } from "./sesion";
 import { usePlegado } from "./usePlegado";
@@ -70,8 +71,9 @@ export function MarcoDelPanel({ children }: { children: ReactNode }) {
           <button type="button" onClick={() => { setAnimar(true); setPlegado(!plegado); }} aria-label={plegado ? "Desplegar menú" : "Plegar menú"} aria-expanded={!plegado} aria-controls="menu-principal" className={`${HAMBURGUESA} hidden lg:grid`}><Menu aria-hidden size={24} /></button>
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-6">
             <h1 className="text-xl font-extrabold tracking-tight text-azul">{tituloDe(ruta)}</h1>
-            {sesion && <p className="text-sm text-gris">{sesion.empresa.nombre}, RUC {sesion.empresa.ruc}</p>}
+            {sesion && <p className="text-sm text-gris">{sesion.empresa.nombre} · <span className="whitespace-nowrap">RUC {sesion.empresa.ruc}</span></p>}
           </div>
+          {sesion && <MenuDeCuenta usuario={sesion.usuario} saliendo={saliendo} alSalir={salir} />}
         </header>
         <main className="px-4 py-5 lg:px-6">
           {falla && <Aviso tono="critico" className="mb-5" titulo={falla.partes.titulo}>{falla.partes.detalle}</Aviso>}
