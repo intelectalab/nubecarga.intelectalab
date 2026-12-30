@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { Orden } from "@/lib/useLista";
+import { siguienteOrden, type Orden } from "@/lib/useLista";
 import { Selector } from "./Selector";
 
 export type Columna<T> = {
@@ -20,6 +20,8 @@ type Props<T> = {
   filas?: T[];
   claveDe: (fila: T) => string;
   orden?: Orden;
+  /** Con el que abre la lista: el tercer clic en una columna vuelve a él. */
+  ordenOriginal?: Orden;
   alOrdenar?: (orden: Orden) => void;
   cargando?: boolean;
   vacio?: ReactNode;
@@ -27,12 +29,18 @@ type Props<T> = {
   apilar?: boolean;
 };
 
-export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, alOrdenar, cargando = false, vacio, apilar = true }: Props<T>) {
+export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, ordenOriginal, alOrdenar, cargando = false, vacio, apilar = true }: Props<T>) {
   if (!filas) return <p role="status" className="px-4 py-10 text-center text-gris">Cargando…</p>;
   if (filas.length === 0 && !cargando) return <div className="px-4 py-10 text-center text-gris">{vacio}</div>;
 
   // Al apilar cambia el «display» y algunos navegadores olvidan que es una tabla: por eso los «role».
   const a = apilar;
+  const esOriginal = (o: Orden) => o.clave === ordenOriginal?.clave && o.direccion === ordenOriginal.direccion;
+  const opcion = (c: Columna<T>, direccion: Orden["direccion"]) => (
+    <option key={`${c.clave} ${direccion}`} value={`${c.clave} ${direccion}`}>
+      Ordenar por {c.titulo.toLowerCase()}, {direccion === "asc" ? "ascendente" : "descendente"}{esOriginal({ clave: c.clave, direccion }) ? " (orden original)" : ""}
+    </option>
+  );
   return (
     <div className="@container">
       {a && orden && alOrdenar && (
@@ -46,10 +54,7 @@ export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, alOrden
             alOrdenar({ clave, direccion: direccion as Orden["direccion"] });
           }}
         >
-          {columnas.filter((c) => c.ordenable).flatMap((c) => [
-            <option key={`${c.clave} asc`} value={`${c.clave} asc`}>Ordenar por {c.titulo.toLowerCase()}, ascendente</option>,
-            <option key={`${c.clave} desc`} value={`${c.clave} desc`}>Ordenar por {c.titulo.toLowerCase()}, descendente</option>,
-          ])}
+          {columnas.filter((c) => c.ordenable).flatMap((c) => [opcion(c, "asc"), opcion(c, "desc")])}
         </Selector>
       )}
       <div className="relative overflow-x-auto" {...(!a && { tabIndex: 0, role: "region", "aria-label": descripcion })}>
@@ -58,6 +63,7 @@ export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, alOrden
             <tr role="row" className="border-b border-linea bg-papel text-gris">
               {columnas.map((c, i) => {
                 const activa = orden?.clave === c.clave;
+                const siguiente = orden && siguienteOrden(c.clave, orden, ordenOriginal ?? { clave: c.clave, direccion: "asc" });
                 return (
                   <th
                     key={c.clave}
@@ -66,10 +72,11 @@ export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, alOrden
                     aria-sort={activa ? (orden.direccion === "asc" ? "ascending" : "descending") : undefined}
                     className={`px-4 py-2 font-semibold whitespace-nowrap ${!a && i === 0 ? "sticky left-0 bg-papel" : ""}`}
                   >
-                    {c.acciones ? <span className="sr-only">{c.titulo}</span> : c.ordenable && alOrdenar ? (
+                    {c.acciones ? <span className="sr-only">{c.titulo}</span> : c.ordenable && alOrdenar && siguiente ? (
                       <button
                         type="button"
-                        onClick={() => alOrdenar({ clave: c.clave, direccion: activa && orden.direccion === "asc" ? "desc" : "asc" })}
+                        title={esOriginal(siguiente) ? "Volver al orden original" : siguiente.direccion === "asc" ? "Ordenar de menor a mayor" : "Ordenar de mayor a menor"}
+                        onClick={() => alOrdenar(siguiente)}
                         className="-mx-1 flex min-h-8 items-center gap-1 rounded px-1 hover:text-azul"
                       >
                         {c.titulo}

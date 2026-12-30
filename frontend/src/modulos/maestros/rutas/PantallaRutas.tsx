@@ -1,0 +1,100 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useSesion } from "@/components/marco/sesion";
+import { Aviso, Boton, EnlaceBoton, Etiqueta, Indicador, Listado, Selector, type Columna } from "@/components/ui";
+import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
+import { useLista } from "@/lib/useLista";
+import { lugares, useUbigeos } from "@/lib/useUbigeos";
+import { PanelDeRuta } from "./PanelDeRuta";
+import { ESTADOS, km, type Ruta } from "./tipos";
+
+const SIN_FILTROS = { origen: "", destino: "", estado: "" };
+
+/** Depende de un módulo que aún no existe. */
+const PENDIENTE = <span className="text-gris"><span aria-hidden>—</span><span className="sr-only">Aún no disponible</span></span>;
+
+export function PantallaRutas() {
+  const { puede } = useSesion();
+  if (!puede("VER_RUTAS")) return <Aviso tono="alerta" titulo="No tiene permiso para ver las rutas">Pídalo al administrador de su empresa.</Aviso>;
+  return <Contenido />;
+}
+
+function Contenido() {
+  const { usuario, puede } = useSesion();
+  const { ubigeos } = useUbigeos();
+  const lista = useLista<Ruta, typeof SIN_FILTROS>({
+    ruta: "/rutas",
+    memoria: `nubecarga:rutas:${usuario.id}`,
+    filtrosIniciales: SIN_FILTROS,
+    ordenInicial: { clave: "nombre", direccion: "asc" },
+  });
+  const [resumen, setResumen] = useState<{ activas: number; inactivas: number }>();
+  const [falla, setFalla] = useState<ErrorDeApi>();
+  const [vuelta, setVuelta] = useState(0);
+  const [registrando, setRegistrando] = useState(false);
+  const [hecho, setHecho] = useState<string>();
+
+  useEffect(() => {
+    let vigente = true;
+    pedir<{ activas: number; inactivas: number }>("/rutas/resumen")
+      .then((r) => { if (vigente) { setResumen(r); setFalla(undefined); } })
+      .catch((causa) => { if (vigente) setFalla(comoErrorDeApi(causa)); });
+    return () => { vigente = false; };
+  }, [vuelta]);
+
+  const lugar = (l: Ruta["origen"]) => <>{l.distrito}<span className="block text-gris">{l.departamento}</span></>;
+  const columnas: Columna<Ruta>[] = [
+    { clave: "nombre", titulo: "Ruta", ordenable: true, celda: (r) => <Link href={`/panel/rutas/${r.id}`} className="font-semibold text-azul hover:underline">{r.nombre}</Link> },
+    { clave: "origen", titulo: "Origen", ordenable: true, celda: (r) => lugar(r.origen) },
+    { clave: "destino", titulo: "Destino", ordenable: true, celda: (r) => lugar(r.destino) },
+    { clave: "km", titulo: "Km reales", ordenable: true, celda: (r) => <span className="whitespace-nowrap tabular-nums">{km(r.km_reales)}</span> },
+    { clave: "km_virtuales", titulo: "Km virtuales", celda: () => PENDIENTE },
+    { clave: "tarifas", titulo: "Tarifas", celda: () => PENDIENTE },
+    { clave: "estado", titulo: "Estado", ordenable: true, celda: (r) => <Etiqueta tono={ESTADOS[r.estado].tono}>{ESTADOS[r.estado].nombre}</Etiqueta> },
+    { clave: "acciones", titulo: "Acciones", acciones: true, celda: (r) => <EnlaceBoton tono="linea" tamano="chico" className="whitespace-nowrap" href={`/panel/rutas/${r.id}`} aria-label={`Ver la ficha de ${r.nombre}`}>Ver ficha</EnlaceBoton> },
+  ];
+  const departamentos = lugares(ubigeos, 2).map((d) => <option key={d.codigo} value={d.codigo}>{d.nombre}</option>);
+
+  return (
+    <div className="grid gap-5">
+      {falla && <Aviso tono="critico" titulo={falla.partes.titulo}>{falla.partes.detalle}</Aviso>}
+      <dl className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+        <Indicador titulo="Rutas activas" valor={resumen?.activas ?? "…"} detalle={resumen ? `${resumen.inactivas} ${resumen.inactivas === 1 ? "inactiva" : "inactivas"}` : ""} />
+        <Indicador titulo="Con tramo oficial" valor="—" detalle="Aún no disponible" />
+        <Indicador titulo="Con tarifa vigente" valor="—" detalle="Aún no disponible" />
+      </dl>
+      <Listado
+        titulo="Rutas de la empresa"
+        lista={lista}
+        columnas={columnas}
+        claveDe={(r) => r.id}
+        cosa={["ruta", "rutas"]}
+        buscador="Nombre, origen o destino"
+        exportacion="/rutas/exportacion"
+        vacio={lista.hayFiltros ? "Ninguna ruta coincide con lo que busca. Pruebe con otro nombre o limpie los filtros." : `Todavía no hay rutas.${puede("GESTIONAR_RUTAS") ? " Registre la primera con su origen y su destino." : ""}`}
+        hecho={hecho}
+        acciones={puede("GESTIONAR_RUTAS") && <Boton tamano="chico" onClick={() => { setHecho(undefined); setRegistrando(true); }}>Registrar ruta</Boton>}
+        nota="Los kilómetros reales son la distancia de carretera. Los virtuales los fija el MTC para la detracción y se verán al cargar su tabla."
+        filtros={<>
+          <Selector etiqueta="Origen" etiquetaOculta className="max-sm:w-full" value={lista.filtros.origen} onChange={(e) => lista.filtrar({ origen: e.target.value })}>
+            <option value="">Cualquier origen</option>
+            {departamentos}
+          </Selector>
+          <Selector etiqueta="Destino" etiquetaOculta className="max-sm:w-full" value={lista.filtros.destino} onChange={(e) => lista.filtrar({ destino: e.target.value })}>
+            <option value="">Cualquier destino</option>
+            {departamentos}
+          </Selector>
+          <Selector etiqueta="Estado" etiquetaOculta className="max-sm:w-full" value={lista.filtros.estado} onChange={(e) => lista.filtrar({ estado: e.target.value })}>
+            <option value="">Todos los estados</option>
+            <option value="ACTIVO">Activas</option>
+            <option value="INACTIVO">Inactivas</option>
+          </Selector>
+        </>}
+      >
+        {registrando && <PanelDeRuta alCerrar={() => setRegistrando(false)} alTerminar={(mensaje) => { setRegistrando(false); setHecho(mensaje); setVuelta((v) => v + 1); lista.recargar(); }} />}
+      </Listado>
+    </div>
+  );
+}

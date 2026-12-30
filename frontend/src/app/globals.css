@@ -22,9 +22,9 @@
   --alerta-texto: #6b4a09;
   --critico: #be2016;
   --critico-tinte: #fdeceb;
-  --lateral: #e7eef9;
-  --lateral-activo: #dae5f5;
-  --lateral-texto: #3c4a5f;
+  --lateral: #0f3268;
+  --lateral-activo: #27477a; /* al pasar el cursor */
+  --lateral-texto: #c3d5ee;
 }
 
 /* En las pantallas se usan estas clases (bg-azul, text-gris, border-linea…), nunca colores fijos. */
@@ -74,6 +74,30 @@ h1, h2, h3, h4 {
 :focus-visible {
   outline: 3px solid var(--rojo);
   outline-offset: 2px;
+}
+
+/* El menú de celular entra y sale deslizándose. */
+.cajon,
+.cajon::backdrop {
+  transition: translate 0.22s ease-out, opacity 0.22s ease-out, overlay 0.22s allow-discrete, display 0.22s allow-discrete;
+}
+
+.cajon:not([open]) {
+  translate: -100% 0;
+}
+
+.cajon:not([open])::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  .cajon[open] {
+    translate: -100% 0;
+  }
+
+  .cajon[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 /* El camión del ingreso recorre la carretera una sola vez, hasta «En ruta». */

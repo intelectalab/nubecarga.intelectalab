@@ -4,6 +4,7 @@ namespace App\Modulos\Acceso\Interfaz;
 
 use App\Compartido\Auditoria\Auditoria;
 use App\Compartido\Excel\LibroExcel;
+use App\Compartido\Excel\Marca;
 use App\Compartido\Http\Lista;
 use App\Modulos\Acceso\Aplicacion\DatosDeUsuario;
 use App\Modulos\Acceso\Aplicacion\GestionDeUsuarios;
@@ -22,6 +23,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 final class UsuarioController
 {
     private const ESTADOS = ['INVITADO' => 'Invitado', 'ACTIVO' => 'Activo', 'SUSPENDIDO' => 'Suspendido'];
+
+    private const TONOS = ['INVITADO' => 'alerta', 'ACTIVO' => 'ok', 'SUSPENDIDO' => 'critico'];
 
     public function __construct(
         private readonly GestionDeUsuarios $gestion,
@@ -137,11 +140,12 @@ final class UsuarioController
             "usuarios-{$hoy->format('Y-m-d')}.xlsx",
             'Usuarios',
             "{$actor->tenant->nombre()}, {$hoy->format('d/m/Y H:i')}. ".($usuarios->count() === 1 ? '1 usuario' : "{$usuarios->count()} usuarios").'.',
-            ['Usuario' => 30, 'Correo' => 34, 'Rol' => 17, 'Sucursales' => 30, 'Último acceso' => 19, 'Segundo factor' => 16, 'Estado' => 14],
+            ['Usuario' => 30, 'Correo' => 34, 'Rol' => 17, 'Sucursales' => 30, 'Último acceso' => 20, 'Segundo factor' => 19, 'Estado' => 16],
             $usuarios->map(fn (Usuario $u) => [
                 $u->nombre, $u->email, $u->rol->nombre,
                 $u->todas_las_sucursales ? 'Todas' : $u->sucursales->sortBy('nombre')->implode('nombre', ', '),
-                $u->ultimo_acceso?->setTimezone('America/Lima'), $u->segundo_factor_exists ? 'Activo' : 'Sin activar', self::ESTADOS[$u->estado],
+                $u->ultimo_acceso?->setTimezone('America/Lima'), $u->segundo_factor_exists ? 'Activo' : 'Sin activar',
+                new Marca(self::ESTADOS[$u->estado], self::TONOS[$u->estado]),
             ]),
         );
     }

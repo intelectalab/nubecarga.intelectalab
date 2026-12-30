@@ -2,7 +2,7 @@
 
 namespace App\Modulos\Acceso\Dominio;
 
-/** Los 16 permisos y su matriz base (doc 17 y prototipo). */
+/** Los permisos y su matriz base: los 16 del doc 17 y los de maestros, que aprobó la dueña el 29/12/2026. */
 enum Permiso: string
 {
     case VerViajes = 'VER_VIAJES';
@@ -20,6 +20,12 @@ enum Permiso: string
     case OrdenesTaller = 'ORDENES_TALLER';
     case AlmacenRepuestos = 'ALMACEN_REPUESTOS';
     case Tesoreria = 'TESORERIA';
+    case GestionarClientes = 'GESTIONAR_CLIENTES';
+    case VerUnidades = 'VER_UNIDADES';
+    case GestionarUnidades = 'GESTIONAR_UNIDADES';
+    case GestionarConductores = 'GESTIONAR_CONDUCTORES';
+    case VerRutas = 'VER_RUTAS';
+    case GestionarRutas = 'GESTIONAR_RUTAS';
     case GestionarUsuarios = 'GESTIONAR_USUARIOS';
 
     public function nombre(): string
@@ -40,6 +46,12 @@ enum Permiso: string
             self::OrdenesTaller => 'Órdenes de taller',
             self::AlmacenRepuestos => 'Almacén de repuestos',
             self::Tesoreria => 'Tesorería y bancos',
+            self::GestionarClientes => 'Ver y gestionar clientes',
+            self::VerUnidades => 'Ver unidades y remolques',
+            self::GestionarUnidades => 'Registrar y editar unidades',
+            self::GestionarConductores => 'Ver y gestionar conductores',
+            self::VerRutas => 'Ver rutas',
+            self::GestionarRutas => 'Registrar y editar rutas',
             self::GestionarUsuarios => 'Gestionar usuarios',
         };
     }
@@ -60,10 +72,11 @@ enum Permiso: string
         [$si, $no] = [Alcance::Si, Alcance::No];
         $fila = match ($this) {
             self::VerViajes => [$si, $si, $no, Alcance::Propio, Alcance::Propio],
-            self::ProgramarViajes => [$si, $no, $no, $no, $no],
-            self::EmitirGre, self::AnularGre, self::AprobarGasto, self::CerrarLiquidacion => [$si, $si, $no, $no, $no],
+            self::ProgramarViajes, self::GestionarUnidades, self::GestionarConductores, self::GestionarRutas => [$si, $no, $no, $no, $no],
+            self::EmitirGre, self::AnularGre, self::AprobarGasto, self::CerrarLiquidacion, self::GestionarClientes, self::VerRutas => [$si, $si, $no, $no, $no],
             self::RegistrarGasto => [$si, $si, $no, Alcance::PorValidar, $no],
             self::EmitirFactura, self::Tesoreria => [$no, $si, $no, $no, $no],
+            self::VerUnidades => [$si, $no, $si, $no, $no],
             self::VerMargenes => [Alcance::Configurable, $si, $no, $no, $no],
             self::OrdenesTaller, self::AlmacenRepuestos => [$no, $no, $si, $no, $no],
             self::ReabrirLiquidacion, self::CambiarTarifa, self::CambiarCosteo, self::GestionarUsuarios => [$no, $no, $no, $no, $no],

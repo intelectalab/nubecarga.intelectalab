@@ -7,7 +7,6 @@ import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { haceCuanto } from "@/lib/fechas";
 import { AvisoDeError } from "../AvisoDeError";
 import { ListaUsuarios } from "./ListaUsuarios";
-import { MatrizDePermisos } from "./MatrizDePermisos";
 import type { Opciones, Resumen } from "./tipos";
 
 export function PantallaUsuarios() {
@@ -54,7 +53,6 @@ function Contenido() {
       </dl>
 
       <ListaUsuarios opciones={opciones} alCambiar={alCambiar} />
-      <MatrizDePermisos alCambiar={alCambiar} />
 
       <div className="grid items-start gap-5 xl:grid-cols-[1.45fr_1fr]">
         <Tarjeta>

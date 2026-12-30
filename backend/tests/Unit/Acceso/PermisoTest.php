@@ -29,6 +29,12 @@ class PermisoTest extends TestCase
             'ORDENES_TALLER' => 'SI NO NO SI NO NO',
             'ALMACEN_REPUESTOS' => 'SI NO NO SI NO NO',
             'TESORERIA' => 'SI NO SI NO NO NO',
+            'GESTIONAR_CLIENTES' => 'SI SI SI NO NO NO',
+            'VER_UNIDADES' => 'SI SI NO SI NO NO',
+            'GESTIONAR_UNIDADES' => 'SI SI NO NO NO NO',
+            'GESTIONAR_CONDUCTORES' => 'SI SI NO NO NO NO',
+            'VER_RUTAS' => 'SI SI SI NO NO NO',
+            'GESTIONAR_RUTAS' => 'SI SI NO NO NO NO',
             'GESTIONAR_USUARIOS' => 'SI NO NO NO NO NO',
         ];
         $real = [];
@@ -45,6 +51,6 @@ class PermisoTest extends TestCase
         $this->assertContains('VER_MARGENES', Permiso::resultantes(RolBase::Operaciones, ['VER_MARGENES' => true]));
         $this->assertNotContains('VER_MARGENES', Permiso::resultantes(RolBase::Operaciones, ['VER_MARGENES' => true], ['VER_MARGENES' => false]));
         $this->assertContains('TESORERIA', Permiso::resultantes(RolBase::Taller, [], ['TESORERIA' => true]));
-        $this->assertCount(16, Permiso::resultantes(RolBase::Administrador, [], ['GESTIONAR_USUARIOS' => false]));
+        $this->assertCount(22, Permiso::resultantes(RolBase::Administrador, [], ['GESTIONAR_USUARIOS' => false]));
     }
 }

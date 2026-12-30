@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/v1/:ruta*", destination: `${API_URL}/api/v1/:ruta*` }];
   },
+  // Sucursales pasó a ser una pestaña: los enlaces guardados siguen sirviendo.
+  async redirects() {
+    return [{ source: "/panel/sucursales", destination: "/panel/usuarios/sucursales", permanent: false }];
+  },
   async headers() {
     return [{
       source: "/:ruta*",

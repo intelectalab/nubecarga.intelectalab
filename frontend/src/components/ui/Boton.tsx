@@ -36,6 +36,6 @@ export function Boton({ tono = "principal", tamano = "normal", cargando, classNa
 }
 
 /** Un enlace a otra pantalla con aspecto de botón. */
-export function EnlaceBoton({ tono = "principal", className = "", ...resto }: ComponentProps<typeof Link> & { tono?: keyof typeof TONOS }) {
-  return <Link className={`${BASE} ${TAMANOS.normal} ${TONOS[tono]} ${className}`} {...resto} />;
+export function EnlaceBoton({ tono = "principal", tamano = "normal", className = "", ...resto }: ComponentProps<typeof Link> & { tono?: keyof typeof TONOS; tamano?: keyof typeof TAMANOS }) {
+  return <Link className={`${BASE} ${TAMANOS[tamano]} ${TONOS[tono]} ${className}`} {...resto} />;
 }

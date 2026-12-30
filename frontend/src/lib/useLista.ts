@@ -4,6 +4,15 @@ import { useEffect, useState } from "react";
 import { comoErrorDeApi, pedirLista, type ErrorDeApi, type Meta } from "./api";
 
 export type Orden = { clave: string; direccion: "asc" | "desc" };
+
+/** Al pulsar una columna: de menor a mayor, al revés y de vuelta al orden original de la lista. */
+export function siguienteOrden(clave: string, actual: Orden, original: Orden): Orden {
+  if (actual.clave !== clave) return { clave, direccion: "asc" };
+  if (actual.direccion === "asc") return { clave, direccion: "desc" };
+  // La columna que ya viene ordenada al revés solo alterna.
+  return original.clave === clave && original.direccion === "desc" ? { clave, direccion: "asc" } : original;
+}
+
 type Guardado<F> = { filtros: F; orden: Orden; porPagina: number };
 type Resultado<T> = { pedido: string; filas?: T[]; meta?: Meta; error?: ErrorDeApi };
 
@@ -70,6 +79,7 @@ export function useLista<T, F extends Record<string, string>>({ ruta, memoria, f
     cargando: resultado?.pedido !== pedido,
     filtros: estado.filtros,
     orden: estado.orden,
+    ordenOriginal: ordenInicial,
     porPagina: estado.porPagina,
     buscar,
     consulta,

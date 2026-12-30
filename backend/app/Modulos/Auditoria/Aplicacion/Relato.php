@@ -8,20 +8,37 @@ use App\Modulos\Acceso\Infraestructura\Modelos\Sucursal;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use App\Modulos\Auditoria\Dominio\Accion;
 use App\Modulos\Auditoria\Infraestructura\Evento;
+use App\Modulos\Documentos\Dominio\TipoDeDocumento;
+use App\Modulos\Maestros\Dominio\Placa;
+use App\Modulos\Maestros\Dominio\TipoDeUnidad;
+use App\Modulos\Maestros\Infraestructura\CatalogoDeUnidades;
+use App\Modulos\Maestros\Infraestructura\Modelos\Cliente;
+use App\Modulos\Maestros\Infraestructura\Modelos\Conductor;
+use App\Modulos\Maestros\Infraestructura\Modelos\Remolque;
+use App\Modulos\Maestros\Infraestructura\Modelos\Ruta;
+use App\Modulos\Maestros\Infraestructura\Modelos\Ubigeo;
+use App\Modulos\Maestros\Infraestructura\Modelos\Vehiculo;
 
 /** Convierte un registro en palabras que entienda la persona: sin códigos internos ni identificadores. */
 final class Relato
 {
     private const CAMPOS = [
         'nombre' => 'Nombre', 'direccion' => 'Dirección', 'estado' => 'Estado', 'rol' => 'Rol', 'ruc' => 'RUC',
-        'razon_social' => 'Razón social', 'todas_las_sucursales' => 'Todas las sucursales', 'sucursales' => 'Sucursales',
+        'tipo_documento' => 'Documento', 'numero_documento' => 'Número', 'razon_social' => 'Razón social', 'ubigeo' => 'Distrito',
+        'contacto_nombre' => 'Contacto', 'contacto_telefono' => 'Teléfono', 'contacto_email' => 'Correo', 'condicion_pago_dias' => 'Plazo de pago',
+        'nombres' => 'Nombres', 'apellidos' => 'Apellidos', 'telefono' => 'Teléfono', 'conductor' => 'Conductor',
+        'origen_ubigeo' => 'Origen', 'destino_ubigeo' => 'Destino', 'km_reales' => 'Kilómetros reales',
+        'documento' => 'Documento', 'numero' => 'Número', 'categoria' => 'Categoría', 'fecha_emision' => 'Emitido', 'fecha_vencimiento' => 'Vence', 'archivo' => 'Archivo',
+        'placa' => 'Placa', 'tipo' => 'Tipo', 'configuracion' => 'Configuración', 'carroceria' => 'Carrocería', 'carga_util_kg' => 'Carga útil',
+        'marca' => 'Marca', 'modelo' => 'Modelo', 'anio' => 'Año', 'propio' => 'Propia',
+        'todas_las_sucursales' => 'Todas las sucursales', 'sucursales' => 'Sucursales',
         'excepciones' => 'Excepciones', 'sesiones_cerradas' => 'Sesiones cerradas', 'segundo_factor' => 'Segundo factor',
         'filas' => 'Filas', 'permiso' => 'Necesitaba',
     ];
 
-    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
+    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
 
-    private const ESTADOS = ['INVITADO' => 'Invitado', 'ACTIVO' => 'Activo', 'SUSPENDIDO' => 'Suspendido'];
+    private const ESTADOS = ['INVITADO' => 'Invitado', 'ACTIVO' => 'Activo', 'SUSPENDIDO' => 'Suspendido', 'INACTIVO' => 'Inactivo'];
 
     /** @var array<string, string>|null */
     private ?array $roles = null;
@@ -31,6 +48,23 @@ final class Relato
 
     /** @var array<string, string> */
     private array $personas = [];
+
+    /** @var array<string, string> */
+    private array $clientes = [];
+
+    /** @var array<string, string> */
+    private array $conductores = [];
+
+    /** @var array<string, string> */
+    private array $rutas = [];
+
+    /** @var array<string, string> */
+    private array $distritos = [];
+
+    /** @var array<string, string> */
+    private array $placas = [];
+
+    public function __construct(private readonly CatalogoDeUnidades $catalogo) {}
 
     public function contar(Evento $e): array
     {
@@ -61,6 +95,11 @@ final class Relato
         return match (true) {
             $e->entidad === 'usuario' && $e->entidad_id !== null => $e->entidad_id === $e->usuario_id ? 'Su cuenta' : $this->persona($e->entidad_id),
             $e->entidad === 'sucursal' && $e->entidad_id !== null => $this->sucursal($e->entidad_id),
+            $e->entidad === 'cliente' && $e->entidad_id !== null => $this->clientes[$e->entidad_id] ??= Cliente::withTrashed()->whereKey($e->entidad_id)->value('razon_social') ?? 'Otro cliente',
+            $e->entidad === 'conductor' && $e->entidad_id !== null => $this->conductores[$e->entidad_id] ??= Conductor::withTrashed()->find($e->entidad_id)?->nombreCompleto() ?? 'Otro conductor',
+            $e->entidad === 'ruta' && $e->entidad_id !== null => $this->rutas[$e->entidad_id] ??= Ruta::withTrashed()->whereKey($e->entidad_id)->value('nombre') ?? 'Otra ruta',
+            in_array($e->entidad, ['vehiculo', 'remolque'], true) && $e->entidad_id !== null => $this->placas[$e->entidad_id] ??= $this->placa($e->entidad, $e->entidad_id),
+            $e->entidad === 'documento_adjunto' && $e->entidad_id !== null => $this->documento($e->valores_despues ?? $e->valores_antes ?? []),
             $e->entidad === 'permiso_empresa' => 'Rol '.$this->rol($e->valores_despues['rol'] ?? ''),
             default => self::ENTIDADES[$e->entidad] ?? 'Otro',
         };
@@ -92,6 +131,17 @@ final class Relato
             $valor === null, $valor === [], $valor === '' => 'ninguna',
             $campo === 'rol' => $this->rol((string) $valor),
             $campo === 'estado' => self::ESTADOS[$valor] ?? 'Otro',
+            in_array($campo, ['ubigeo', 'origen_ubigeo', 'destino_ubigeo'], true) => $this->distritos[$valor] ??= Ubigeo::find($valor)?->completo() ?? 'Otro',
+            $campo === 'documento' => TipoDeDocumento::tryFrom((string) $valor)?->nombre() ?? 'Otro',
+            in_array($campo, ['fecha_emision', 'fecha_vencimiento'], true) => implode('/', array_reverse(explode('-', (string) $valor))),
+            $campo === 'placa' => Placa::mostrar((string) $valor),
+            $campo === 'tipo' => TipoDeUnidad::tryFrom((string) $valor)?->nombre() ?? 'Otro',
+            $campo === 'carroceria' => $this->catalogo->carrocerias()[$valor] ?? 'Otra',
+            $campo === 'carga_util_kg' => number_format((int) $valor).' kg',
+            $campo === 'km_reales' => number_format((int) $valor).' km',
+            $campo === 'condicion_pago_dias' => match ((int) $valor) {
+                0 => 'al contado', 1 => '1 día', default => "{$valor} días"
+            },
             $campo === 'permiso' => Permiso::tryFrom((string) $valor)?->nombre() ?? 'ser administrador',
             $campo === 'sucursales' => implode(', ', array_map($this->sucursal(...), (array) $valor)),
             $campo === 'excepciones' => implode(', ', array_map(fn ($p, $si) => (Permiso::tryFrom((string) $p)?->nombre() ?? 'Otro').($si ? ' (permitido)' : ' (quitado)'), array_keys((array) $valor), (array) $valor)),
@@ -112,6 +162,19 @@ final class Relato
         $this->sucursales ??= Sucursal::withTrashed()->pluck('nombre', 'id')->all();
 
         return $this->sucursales[$id] ?? 'Otra sucursal';
+    }
+
+    /** «SOAT de V2J-841», «SCTR de Luis Paredes». */
+    private function documento(array $valores): string
+    {
+        return (TipoDeDocumento::tryFrom((string) ($valores['documento'] ?? ''))?->nombre() ?? 'Documento').' de '.($valores['conductor'] ?? Placa::mostrar((string) ($valores['placa'] ?? '')));
+    }
+
+    private function placa(string $entidad, string $id): string
+    {
+        $placa = ($entidad === 'vehiculo' ? Vehiculo::withTrashed() : Remolque::withTrashed())->whereKey($id)->value('placa');
+
+        return $placa === null ? 'Otra unidad' : Placa::mostrar($placa);
     }
 
     private function persona(string $id): string

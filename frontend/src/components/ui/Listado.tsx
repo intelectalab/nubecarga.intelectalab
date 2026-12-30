@@ -72,7 +72,7 @@ export function Listado<T, F extends Record<string, string>>({ titulo, lista, co
         </div>
       ) : (
         <>
-          <Tabla descripcion={titulo} columnas={columnas} filas={lista.filas} claveDe={claveDe} orden={lista.orden} alOrdenar={lista.ordenar} cargando={lista.cargando} vacio={vacio} />
+          <Tabla descripcion={titulo} columnas={columnas} filas={lista.filas} claveDe={claveDe} orden={lista.orden} ordenOriginal={lista.ordenOriginal} alOrdenar={lista.ordenar} cargando={lista.cargando} vacio={vacio} />
           {lista.meta && <Paginacion meta={lista.meta} cosa={cosa} alIr={lista.irA} alCambiarTamano={lista.cambiarPorPagina} />}
         </>
       )}

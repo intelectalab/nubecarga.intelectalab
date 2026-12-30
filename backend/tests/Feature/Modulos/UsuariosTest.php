@@ -230,6 +230,10 @@ class UsuariosTest extends CasoConBase
         $zip = new \ZipArchive;
         $zip->open($ruta);
         $hoja = $zip->getFromName('xl/worksheets/sheet1.xml');
+        // Si alguna parte no es XML válido, Excel no abre el archivo.
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $this->assertTrue((new \DOMDocument)->loadXML($zip->getFromIndex($i)), $zip->getNameIndex($i));
+        }
         $zip->close();
         $this->assertStringNotContainsString('<f>', $hoja);
         $lector = new Reader;

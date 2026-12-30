@@ -1,5 +1,6 @@
 const RELATIVO = new Intl.RelativeTimeFormat("es-PE", { numeric: "auto" });
 const COMPLETA = new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Lima" });
+const DIA = new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** «hace 4 minutos», «ayer». Usa la hora del navegador: solo para datos ya cargados en pantalla. */
 export function haceCuanto(fecha: string): string {
@@ -12,4 +13,9 @@ export function haceCuanto(fecha: string): string {
 
 export function fechaCompleta(fecha: string): string {
   return COMPLETA.format(new Date(fecha));
+}
+
+/** «10 ene 2027», para fechas sin hora («2027-01-10»). No depende de la zona horaria. */
+export function fechaCorta(fecha: string): string {
+  return DIA.format(new Date(`${fecha}T00:00:00Z`));
 }

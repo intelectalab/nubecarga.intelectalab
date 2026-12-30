@@ -14,7 +14,7 @@ const TEXTOS: Record<Exclude<Alcance, "CONFIGURABLE" | "NO">, { texto: string; c
   POR_VALIDAR: { texto: "Por validar", clase: "text-alerta" },
 };
 
-export function MatrizDePermisos({ alCambiar }: { alCambiar: () => void }) {
+export function MatrizDePermisos() {
   const [matriz, setMatriz] = useState<Matriz>();
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [cambio, setCambio] = useState<Cambio>();
@@ -42,7 +42,6 @@ export function MatrizDePermisos({ alCambiar }: { alCambiar: () => void }) {
       await pedir(`/permisos/${rol.codigo}/${permiso.codigo}`, { metodo: "PUT", datos: { permitido } });
       cerrar();
       setVuelta((v) => v + 1);
-      alCambiar();
     } catch (causa) {
       setFallaCambio(comoErrorDeApi(causa));
     } finally {
@@ -85,7 +84,7 @@ export function MatrizDePermisos({ alCambiar }: { alCambiar: () => void }) {
         <Tabla descripcion="Matriz de permisos por rol" columnas={columnas} filas={matriz?.permisos} claveDe={(p) => p.codigo} apilar={false} />
       )}
       <p className="border-t border-linea px-4 py-3 text-sm text-gris">
-        Las acciones delicadas quedan siempre en la auditoría. Si una persona necesita algo distinto a su rol, agréguele una excepción desde la lista.
+        Las acciones delicadas quedan siempre en la auditoría. Si una persona necesita algo distinto a su rol, agréguele una excepción desde la pestaña Usuarios.
       </p>
 
       {cambio && (
