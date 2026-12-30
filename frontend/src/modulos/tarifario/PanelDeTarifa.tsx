@@ -6,7 +6,7 @@ import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { aCentimos, dinero, type Dinero } from "@/lib/dinero";
 import { fechaCorta, hoy } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
-import { MODELOS, precioDe, type Modelo, type Opciones, type Tarifa } from "./tipos";
+import { MODELOS, precioDe, rutaDe, type Modelo, type Opciones, type Tarifa } from "./tipos";
 
 type Datos = { cliente_id: string; ruta_id: string; unidad: string; tipo_carga: string; modelo: Modelo; precio_centimos: string; vigencia_desde: string; vigencia_hasta: string };
 type Revision = {
@@ -15,11 +15,14 @@ type Revision = {
   impedimento: string | null;
 };
 
+/** Opción de la lista de rutas: el precio sirve para todas. */
+const CUALQUIERA = "CUALQUIERA";
+
 /** Registra una tarifa. Con «actual» es un cambio de precio: la ruta, la unidad, la carga y el cliente ya están decididos. */
 export function PanelDeTarifa({ opciones, actual, alCerrar, alTerminar }: { opciones: Opciones; actual?: Tarifa; alCerrar: () => void; alTerminar: (mensaje: string, id: string) => void }) {
   const [datos, setDatos] = useState<Datos>(() => ({
     cliente_id: actual?.cliente?.id ?? "",
-    ruta_id: actual?.ruta.id ?? "",
+    ruta_id: actual ? actual.ruta?.id ?? CUALQUIERA : "",
     unidad: actual?.unidad ?? "",
     tipo_carga: actual?.tipo_carga ?? "",
     modelo: actual?.modelo ?? "VIAJE",
@@ -33,7 +36,8 @@ export function PanelDeTarifa({ opciones, actual, alCerrar, alTerminar }: { opci
   const [revisado, setRevisado] = useState<{ pedido: string; revision: Revision }>();
 
   const centimos = aCentimos(datos.precio_centimos);
-  const envio = { ...datos, cliente_id: datos.cliente_id || null, tipo_carga: datos.tipo_carga || null, precio_centimos: centimos, vigencia_hasta: datos.vigencia_hasta || null };
+  const sinRuta = datos.ruta_id === CUALQUIERA;
+  const envio = { ...datos, ruta_id: sinRuta ? null : datos.ruta_id, cliente_id: datos.cliente_id || null, tipo_carga: datos.tipo_carga || null, precio_centimos: centimos, vigencia_hasta: datos.vigencia_hasta || null };
   const completo = datos.ruta_id && datos.unidad && centimos && datos.vigencia_desde >= hoy() && (!datos.vigencia_hasta || datos.vigencia_hasta >= datos.vigencia_desde);
   const pedido = completo ? JSON.stringify(envio) : "";
   const revision = pedido && revisado?.pedido === pedido ? revisado.revision : undefined;
@@ -69,7 +73,7 @@ export function PanelDeTarifa({ opciones, actual, alCerrar, alTerminar }: { opci
     setGuardando(true);
     try {
       const { id } = await pedir<{ id: string }>("/tarifas", { metodo: "POST", datos: envio });
-      const ruta = actual?.ruta.nombre ?? opciones.rutas.find((r) => r.id === datos.ruta_id)?.nombre;
+      const ruta = sinRuta ? "cualquier ruta" : actual ? rutaDe(actual) : opciones.rutas.find((r) => r.id === datos.ruta_id)?.nombre;
       alTerminar(`Se registró la tarifa de ${ruta}, ${datos.unidad}. Rige desde el ${fechaCorta(datos.vigencia_desde)}.`, id);
     } catch (causa) {
       const nueva = comoErrorDeApi(causa);
@@ -86,7 +90,7 @@ export function PanelDeTarifa({ opciones, actual, alCerrar, alTerminar }: { opci
       <form noValidate onSubmit={guardar} className="grid grid-cols-1 gap-5">
         {actual ? (
           <div className="rounded border border-linea bg-papel px-4 py-3 text-sm leading-relaxed">
-            <strong className="block text-base text-azul">{actual.ruta.nombre}</strong>
+            <strong className="block text-base text-azul">{rutaDe(actual)}</strong>
             {actual.cliente ? `Convenio con ${actual.cliente.nombre}` : "Tarifa general"} · {actual.unidad} · {actual.carga ?? "Cualquier carga"}
             <span className="block text-gris">Precio actual: {precioDe(actual)}, sin IGV</span>
           </div>
@@ -95,8 +99,9 @@ export function PanelDeTarifa({ opciones, actual, alCerrar, alTerminar }: { opci
             <option value="">Todos los clientes</option>
             {opciones.clientes.map((c) => <option key={c.id} value={c.id}>{c.razon_social}</option>)}
           </Selector>
-          <Selector etiqueta="Ruta" {...campo("ruta_id")} ayuda={opciones.rutas.some((r) => r.estado === "ACTIVO") ? undefined : "Todavía no hay rutas activas. Regístrelas en la pestaña «Rutas»."}>
+          <Selector etiqueta="Ruta" {...campo("ruta_id")} onChange={(e) => cambiar({ ruta_id: e.target.value, ...(e.target.value === CUALQUIERA && { modelo: "KILOMETRO" }) })} ayuda={sinRuta ? "Se usa solo si la ruta no tiene convenio ni tarifa general con esa unidad." : opciones.rutas.some((r) => r.estado === "ACTIVO") ? undefined : "Todavía no hay rutas activas. Regístrelas en la pestaña «Rutas»."}>
             <option value="" disabled>Elija la ruta</option>
+            <option value={CUALQUIERA}>Cualquier ruta, por kilómetro</option>
             {opciones.rutas.filter((r) => r.estado === "ACTIVO").map((r) => <option key={r.id} value={r.id}>{`${r.nombre} (${r.km_reales.toLocaleString("es-PE")} km)`}</option>)}
           </Selector>
           <div className="grid gap-5 sm:grid-cols-2">
@@ -112,7 +117,7 @@ export function PanelDeTarifa({ opciones, actual, alCerrar, alTerminar }: { opci
           {datos.tipo_carga && <p className="-mt-3 text-sm text-gris">Un precio para una carga específica se usa antes que el de cualquier carga.</p>}
         </>}
         <div className="grid items-start gap-5 border-t border-linea pt-5 sm:grid-cols-2">
-          <Selector etiqueta="Cómo se cobra" {...campo("modelo")}>
+          <Selector etiqueta="Cómo se cobra" {...campo("modelo")} disabled={guardando || sinRuta} ayuda={sinRuta ? "Sin una ruta fija solo se cobra por kilómetro." : undefined}>
             {Object.entries(MODELOS).map(([codigo, m]) => <option key={codigo} value={codigo}>{m.nombre}</option>)}
           </Selector>
           <Campo etiqueta={modelo.precio} inputMode="decimal" maxLength={13} placeholder="S/ 0.00" autoComplete="off" autoFocus={Boolean(actual)} {...campo("precio_centimos")} ayuda="En soles, sin IGV." />

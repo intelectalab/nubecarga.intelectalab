@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PantallaSimulador } from "@/modulos/tarifario/Proximas";
+import { PantallaSimulador } from "@/modulos/tarifario/PantallaSimulador";
 
 export const metadata: Metadata = { title: "Simulador de flete | NubeCarga" };
 

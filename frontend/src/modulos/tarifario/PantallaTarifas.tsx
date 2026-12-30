@@ -9,7 +9,7 @@ import { avisar } from "@/lib/avisos";
 import { useLista } from "@/lib/useLista";
 import { PanelDeTarifa } from "./PanelDeTarifa";
 import { SinPermiso } from "./SinPermiso";
-import { cargaDe, estadoDe, MODELOS, precioDe, vigenciaDe, type Opciones, type Tarifa } from "./tipos";
+import { cargaDe, estadoDe, MODELOS, precioDe, rutaDe, vigenciaDe, type Opciones, type Tarifa } from "./tipos";
 
 type Resumen = { generales: number; convenios: number; vencen: number; programadas: number; rutas: number; rutas_sin_tarifa: number };
 
@@ -44,18 +44,18 @@ function Contenido() {
 
   const [r, o] = [datos?.resumen, datos?.opciones];
   const columnas: Columna<Tarifa>[] = [
-    { clave: "ruta", titulo: "Ruta", ordenable: true, celda: (t) => <Link href={`/panel/tarifario/${t.id}`} className="font-semibold text-azul hover:underline">{t.ruta.nombre}</Link> },
+    { clave: "ruta", titulo: "Ruta", ordenable: true, celda: (t) => <Link href={`/panel/tarifario/${t.id}`} className="font-semibold text-azul hover:underline">{rutaDe(t)}</Link> },
     { clave: "modelo", titulo: "Modelo", ordenable: true, celda: (t) => MODELOS[t.modelo].nombre },
     { clave: "unidad", titulo: "Unidad", ordenable: true, celda: (t) => <>{t.unidad}<span className="block text-gris">{cargaDe(t)}</span></> },
     { clave: "precio", titulo: "Precio sin IGV", ordenable: true, celda: (t) => <span className="font-semibold tabular-nums">{precioDe(t)}</span> },
     { clave: "desde", titulo: "Vigencia", ordenable: true, celda: (t) => vigenciaDe(t) },
     { clave: "cliente", titulo: "Convenio", ordenable: true, celda: (t) => t.cliente?.nombre ?? <span className="text-gris">Todos los clientes</span> },
-    { clave: "estado", titulo: "Estado", ordenable: true, celda: (t) => <Etiqueta tono={estadoDe(t).tono}>{estadoDe(t).nombre}</Etiqueta> },
-    { clave: "acciones", titulo: "Acciones", acciones: true, celda: (t) => <EnlaceBoton tono="linea" tamano="chico" className="whitespace-nowrap" href={`/panel/tarifario/${t.id}`} aria-label={`Ver la ficha de la tarifa de ${t.ruta.nombre}, ${t.unidad}`}>Ver ficha</EnlaceBoton> },
+    { clave: "estado", titulo: "Estado", ordenable: true, celda: (t) => <span className="flex flex-wrap gap-1"><Etiqueta tono={estadoDe(t).tono}>{estadoDe(t).nombre}</Etiqueta>{t.bajo_costo && <Etiqueta tono="alerta">Bajo costo estimado</Etiqueta>}</span> },
+    { clave: "acciones", titulo: "Acciones", acciones: true, celda: (t) => <EnlaceBoton tono="linea" tamano="chico" className="whitespace-nowrap" href={`/panel/tarifario/${t.id}`} aria-label={`Ver la ficha de la tarifa de ${rutaDe(t)}, ${t.unidad}`}>Ver ficha</EnlaceBoton> },
   ];
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {falla && <Aviso tono="critico" titulo={falla.partes.titulo}>{falla.partes.detalle}</Aviso>}
       <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Indicador titulo="Tarifas vigentes" valor={r ? r.generales + r.convenios : "…"} detalle={r ? `${cuantos(r.generales, "general", "generales")} y ${cuantos(r.convenios, "convenio", "convenios")}` : ""} />

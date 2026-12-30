@@ -34,14 +34,14 @@ final class ListaDeTarifas
 
         // Con una fecha se ve lo que regía ese día, sin importar cómo esté hoy.
         if ($fecha = $filtros['fecha'] ?? null) {
-            $this->queRigen($consulta, $fecha);
+            $consulta->queRigen($fecha);
         } elseif (($estado = $filtros['estado'] ?? null) !== 'TODAS') {
             $estado === null
                 ? $consulta->whereNull('tarifa.anulada_en')->where(fn (Builder $c) => $c->whereNull('tarifa.vigencia_hasta')->orWhere('tarifa.vigencia_hasta', '>=', self::hoy()))
-                : $consulta->whereRaw(self::ESTADO.' = ?', [self::hoy(), self::hoy(), $estado]);
+                : $consulta->whereRaw(Tarifa::sqlDeEstado().' = ?', [self::hoy(), self::hoy(), $estado]);
         }
 
-        Lista::buscar($consulta, $filtros['buscar'] ?? null, ['ruta.nombre', "coalesce(cliente.razon_social, '')", "coalesce(cliente.numero_documento, '')", 'tarifa.unidad']);
+        Lista::buscar($consulta, $filtros['buscar'] ?? null, ["coalesce(ruta.nombre, 'Cualquier ruta')", "coalesce(cliente.razon_social, '')", "coalesce(cliente.numero_documento, '')", 'tarifa.unidad']);
         Lista::ordenar($consulta, self::ORDENES[$filtros['orden'] ?? 'ruta'], $filtros['direccion'] ?? 'asc', 'tarifa.id');
 
         return $consulta;
@@ -61,7 +61,7 @@ final class ListaDeTarifas
     /** @return list<Tarifa> lo demás que rige hoy en la misma ruta y unidad: convenios, la general u otras cargas */
     public function otras(Tarifa $tarifa): array
     {
-        return $this->queRigen($this->todas(), self::hoy())->where('tarifa.ruta_id', $tarifa->ruta_id)->where('tarifa.unidad', $tarifa->unidad)->whereKeyNot($tarifa->id)
+        return $this->todas()->queRigen(self::hoy())->where('tarifa.ruta_id', $tarifa->ruta_id)->where('tarifa.unidad', $tarifa->unidad)->whereKeyNot($tarifa->id)
             ->where(fn (Builder $c) => $c->whereRaw('tarifa.cliente_id IS DISTINCT FROM ?', [$tarifa->cliente_id])->orWhereRaw('tarifa.tipo_carga IS DISTINCT FROM ?', [$tarifa->tipo_carga]))
             ->orderByRaw('cliente.razon_social NULLS FIRST')->orderBy('tarifa.id')->get()->all();
     }
@@ -70,7 +70,7 @@ final class ListaDeTarifas
     public function resumen(): array
     {
         $hoy = self::hoy();
-        $vigentes = fn () => $this->queRigen(Tarifa::query(), $hoy);
+        $vigentes = fn () => Tarifa::queRigen($hoy);
         $rutas = fn () => DB::table('ruta')->where('ruta.estado', 'ACTIVO')->whereNull('ruta.deleted_at');
 
         return [
@@ -96,41 +96,33 @@ final class ListaDeTarifas
             ->where(fn ($c) => $c->whereNull('tarifa.vigencia_hasta')->orWhere('tarifa.vigencia_hasta', '>=', self::hoy()));
     }
 
-    /** El estado sale de las fechas: nadie lo escribe ni hay que actualizarlo cada día. */
-    private const ESTADO = "CASE WHEN tarifa.anulada_en IS NOT NULL THEN 'ANULADA' WHEN tarifa.vigencia_desde > ? THEN 'PROGRAMADA' WHEN tarifa.vigencia_hasta < ? THEN 'CERRADA' ELSE 'VIGENTE' END";
-
     /** Hay otra que continúa al terminar esta. */
     private const SIGUE = <<<'SQL'
-        EXISTS (SELECT 1 FROM tarifa s WHERE s.tenant_id = tarifa.tenant_id AND s.ruta_id = tarifa.ruta_id AND s.cliente_id IS NOT DISTINCT FROM tarifa.cliente_id
+        EXISTS (SELECT 1 FROM tarifa s WHERE s.tenant_id = tarifa.tenant_id AND s.ruta_id IS NOT DISTINCT FROM tarifa.ruta_id AND s.cliente_id IS NOT DISTINCT FROM tarifa.cliente_id
             AND s.unidad = tarifa.unidad AND s.tipo_carga IS NOT DISTINCT FROM tarifa.tipo_carga AND s.vigencia_desde = tarifa.vigencia_hasta + 1 AND s.anulada_en IS NULL AND s.deleted_at IS NULL)
         SQL;
 
     private function todas(): Builder
     {
         return Tarifa::query()->select('tarifa.*')
-            ->selectRaw(self::ESTADO.' AS estado', [self::hoy(), self::hoy()])
+            ->selectRaw(Tarifa::sqlDeEstado().' AS estado', [self::hoy(), self::hoy()])
             ->selectRaw(self::SIGUE.' AS sigue')
             ->addSelect(['ruta.nombre AS ruta_nombre', 'ruta.km_reales AS ruta_km', 'ruta.estado AS ruta_estado', 'cliente.razon_social AS cliente_nombre', 'cliente.estado AS cliente_estado', 'autor.nombre AS autor'])
-            ->join('ruta', 'ruta.id', '=', 'tarifa.ruta_id')
+            ->leftJoin('ruta', 'ruta.id', '=', 'tarifa.ruta_id')
             ->leftJoin('cliente', 'cliente.id', '=', 'tarifa.cliente_id')
             ->leftJoin('usuario AS autor', 'autor.id', '=', 'tarifa.creada_por');
     }
 
-    private function queRigen(Builder $consulta, string $dia): Builder
-    {
-        return $consulta->whereNull('tarifa.anulada_en')->where('tarifa.vigencia_desde', '<=', $dia)
-            ->where(fn (Builder $c) => $c->whereNull('tarifa.vigencia_hasta')->orWhere('tarifa.vigencia_hasta', '>=', $dia));
-    }
-
     /**
-     * La que se cobra ese día: primero el convenio del cliente y después la general; en cada una, la de esa carga antes que la de cualquier carga.
+     * La que se cobra ese día: el convenio del cliente, después la general de la ruta y, si la ruta no tiene, la de por kilómetro para cualquier ruta.
+     * En cada una, la de esa carga antes que la de cualquier carga.
      */
     public function queSeCobra(string $rutaId, string $unidad, string $tipoCarga, ?string $clienteId, string $dia): ?Tarifa
     {
-        return $this->queRigen($this->todas(), $dia)->where('tarifa.ruta_id', $rutaId)->where('tarifa.unidad', $unidad)
+        return $this->todas()->queRigen($dia)->where(fn (Builder $c) => $c->whereNull('tarifa.ruta_id')->orWhere('tarifa.ruta_id', $rutaId))->where('tarifa.unidad', $unidad)
             ->where(fn (Builder $c) => $c->whereNull('tarifa.tipo_carga')->orWhere('tarifa.tipo_carga', $tipoCarga))
             ->where(fn (Builder $c) => $c->whereNull('tarifa.cliente_id')->when($clienteId, fn (Builder $c) => $c->orWhere('tarifa.cliente_id', $clienteId)))
-            ->orderByRaw('tarifa.cliente_id IS NULL, tarifa.tipo_carga IS NULL')->first();
+            ->orderByRaw('tarifa.ruta_id IS NULL, tarifa.cliente_id IS NULL, tarifa.tipo_carga IS NULL')->first();
     }
 
     public static function hoy(): string

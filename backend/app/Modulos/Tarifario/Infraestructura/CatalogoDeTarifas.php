@@ -10,6 +10,15 @@ final class CatalogoDeTarifas
     /** @var array<string, string>|null */
     private ?array $cargas = null;
 
+    /** @var array<string, object>|null */
+    private ?array $recargos = null;
+
+    /** @return array<string, object{codigo: string, nombre: string, tipo_carga: ?string}> por código */
+    public function recargos(): array
+    {
+        return $this->recargos ??= DB::table('tipo_recargo')->orderBy('orden')->get()->keyBy('codigo')->all();
+    }
+
     /** @return array<string, string> código => nombre */
     public function cargas(): array
     {

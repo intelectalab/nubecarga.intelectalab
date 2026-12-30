@@ -35,12 +35,13 @@ final class AvisarCambioDeTarifas implements ShouldBeEncrypted, ShouldBeUniqueUn
     {
         $contexto->durante($this->tenantId, function (): void {
             $actor = Usuario::with('tenant')->findOrFail($this->actorId);
-            // Cambiar un precio cierra una tarifa y crea otra, pero es un solo cambio: se cuenta para qué es el precio.
-            $cuantos = DB::table('log_auditoria')->where('entidad', 'tarifa')->where('usuario_id', $actor->id)->where('fecha_hora', '>=', $this->desde)
-                ->whereIn('accion', ['CREO_TARIFA', 'CERRO_TARIFA', 'ANULO_TARIFA'])
-                ->selectRaw("count(DISTINCT concat_ws('|', coalesce(valores_despues, valores_antes) ->> 'nombre', coalesce(valores_despues, valores_antes) ->> 'convenio', coalesce(valores_despues, valores_antes) ->> 'tipo_carga')) AS n")->value('n');
+            // Cambiar un precio cierra uno y crea otro, pero es un solo cambio: se cuenta para qué es el precio.
+            $cuantos = DB::table('log_auditoria')->whereIn('entidad', array_keys(CambioDeTarifas::NOMBRES))->where('usuario_id', $actor->id)->where('fecha_hora', '>=', $this->desde)
+                ->whereRaw("accion ~ '^(CREO|CERRO|ANULO)_'")->groupBy('entidad')
+                ->selectRaw("entidad, count(DISTINCT concat_ws('|', coalesce(valores_despues, valores_antes) ->> 'nombre', coalesce(valores_despues, valores_antes) ->> 'convenio', coalesce(valores_despues, valores_antes) ->> 'tipo_carga')) AS n")
+                ->pluck('n', 'entidad')->all();
             foreach (Usuario::where('estado', 'ACTIVO')->whereKeyNot($actor->id)->whereRelation('rol', 'codigo', 'ADMINISTRADOR')->get() as $persona) {
-                Mail::to($persona->email)->send(new CambioDeTarifas($persona->nombre, $actor->tenant->nombre(), $actor->nombre, max(1, $cuantos)));
+                Mail::to($persona->email)->send(new CambioDeTarifas($persona->nombre, $actor->tenant->nombre(), $actor->nombre, $cuantos));
             }
         });
     }

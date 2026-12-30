@@ -109,7 +109,7 @@ class TarifasTest extends CasoConBase
     }
 
     #[Test]
-    #[TestWith([['ruta_id' => null], 'ruta_id'])]
+    #[TestWith([['ruta_id' => null], 'ruta_id'])] // Sin ruta solo va por kilómetro.
     #[TestWith([['ruta_id' => 'x'], 'ruta_id'])]
     #[TestWith([['unidad' => 'T9S9'], 'unidad'])]
     #[TestWith([['tipo_carga' => 'ORO'], 'tipo_carga'])]
@@ -168,10 +168,10 @@ class TarifasTest extends CasoConBase
     public function no_se_registra_dos_veces_lo_mismo_ni_encima_de_una_programada(): void
     {
         $this->como($this->admin)->tarifa();
-        $this->pedir('POST', '/tarifas', $this->datos(['vigencia_desde' => '2027-03-20']))->assertUnprocessable()->assertJsonPath('error.codigo', 'TARIFA_IGUAL');
-        $this->pedir('POST', '/tarifas', $this->datos(['precio_centimos' => 500000]))->assertUnprocessable()->assertJsonPath('error.codigo', 'TARIFA_POSTERIOR');
+        $this->pedir('POST', '/tarifas', $this->datos(['vigencia_desde' => '2027-03-20']))->assertUnprocessable()->assertJsonPath('error.codigo', 'YA_RIGE');
+        $this->pedir('POST', '/tarifas', $this->datos(['precio_centimos' => 500000]))->assertUnprocessable()->assertJsonPath('error.codigo', 'HAY_POSTERIOR');
         $this->tarifa(['precio_centimos' => 500000, 'vigencia_desde' => '2027-04-01']);
-        $this->pedir('POST', '/tarifas', $this->datos(['precio_centimos' => 510000, 'vigencia_desde' => '2027-03-20']))->assertUnprocessable()->assertJsonPath('error.codigo', 'TARIFA_POSTERIOR');
+        $this->pedir('POST', '/tarifas', $this->datos(['precio_centimos' => 510000, 'vigencia_desde' => '2027-03-20']))->assertUnprocessable()->assertJsonPath('error.codigo', 'HAY_POSTERIOR');
         $this->pedir('POST', '/tarifas/revision', $this->datos(['precio_centimos' => 510000, 'vigencia_desde' => '2027-03-20']))->assertOk()->assertJsonPath('data.impedimento', fn (?string $m) => str_contains((string) $m, '01/04/2027'));
         // Una que termina antes de que empiece la programada sí entra.
         $this->tarifa(['precio_centimos' => 510000, 'vigencia_desde' => '2027-03-20', 'vigencia_hasta' => '2027-03-31']);
@@ -219,7 +219,7 @@ class TarifasTest extends CasoConBase
         $cerrar('2027-03-10')->assertOk();
         $this->travelTo(now()->parse('2027-03-11 08:00:00', 'America/Lima'));
         $this->como($this->admin);
-        $cerrar('2027-03-11')->assertConflict()->assertJsonPath('error.codigo', 'TARIFA_CERRADA');
+        $cerrar('2027-03-11')->assertConflict()->assertJsonPath('error.codigo', 'YA_CERRADO');
         $this->pedir('POST', "/tarifas/{$id}/anulacion")->assertConflict();
     }
 
@@ -231,7 +231,7 @@ class TarifasTest extends CasoConBase
         $this->pedir('POST', "/tarifas/{$nueva}/anulacion")->assertOk();
         $this->assertSame(['VIGENTE', '2027-03-10', '2027-12-31'], $this->vigencia($vieja));
         $this->pedir('GET', "/tarifas/{$vieja}")->assertJsonPath('data.historial.0.estado', 'ANULADA')->assertJsonPath('data.historial.0.cambio', null);
-        $this->pedir('POST', "/tarifas/{$nueva}/anulacion")->assertConflict()->assertJsonPath('error.codigo', 'TARIFA_ANULADA');
+        $this->pedir('POST', "/tarifas/{$nueva}/anulacion")->assertConflict()->assertJsonPath('error.codigo', 'YA_ANULADO');
         // Si después se cerró antes por decisión propia, esa fecha se respeta.
         $otra = $this->tarifa(['precio_centimos' => 510000, 'vigencia_desde' => '2027-04-01']);
         $this->pedir('POST', "/tarifas/{$vieja}/cierre", ['vigencia_hasta' => '2027-03-20'])->assertOk();
@@ -244,10 +244,10 @@ class TarifasTest extends CasoConBase
     {
         $primera = $this->como($this->admin)->tarifa();
         $segunda = $this->tarifa(['precio_centimos' => 500000, 'vigencia_desde' => '2027-04-01']);
-        $this->pedir('POST', "/tarifas/{$primera}/anulacion")->assertConflict()->assertJsonPath('error.codigo', 'TARIFA_POSTERIOR');
+        $this->pedir('POST', "/tarifas/{$primera}/anulacion")->assertConflict()->assertJsonPath('error.codigo', 'HAY_POSTERIOR');
         $this->pedir('GET', "/tarifas/{$segunda}")->assertJsonPath('data.se_puede_anular', true);
         $this->travelTo(now()->parse('2027-03-11 08:00:00', 'America/Lima'));
-        $this->como($this->admin)->pedir('POST', "/tarifas/{$primera}/anulacion")->assertConflict()->assertJsonPath('error.codigo', 'TARIFA_YA_USADA');
+        $this->como($this->admin)->pedir('POST', "/tarifas/{$primera}/anulacion")->assertConflict()->assertJsonPath('error.codigo', 'YA_USADO');
         $this->pedir('GET', "/tarifas/{$primera}")->assertJsonPath('data.se_puede_anular', false);
     }
 
@@ -361,6 +361,6 @@ class TarifasTest extends CasoConBase
         Mail::fake();
         (new AvisarCambioDeTarifas($this->tenant, $this->admin->id, now()->subHour()->toIso8601String()))->handle($this->contexto());
         Mail::assertSentCount(1);
-        Mail::assertSent(CambioDeTarifas::class, fn (CambioDeTarifas $c) => $c->hasTo($otro->email) && $c->cuantas === 2 && str_contains($c->render(), 'cambió 2 tarifas') && ! str_contains($c->render(), '5,100'));
+        Mail::assertSent(CambioDeTarifas::class, fn (CambioDeTarifas $c) => $c->hasTo($otro->email) && $c->cuantos === ['tarifa' => 2] && str_contains($c->render(), 'cambió 2 tarifas') && ! str_contains($c->render(), '5,100'));
     }
 }

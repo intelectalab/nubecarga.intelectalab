@@ -19,6 +19,7 @@ use App\Modulos\Maestros\Infraestructura\Modelos\Ruta;
 use App\Modulos\Maestros\Infraestructura\Modelos\Ubigeo;
 use App\Modulos\Maestros\Infraestructura\Modelos\Vehiculo;
 use App\Modulos\Maestros\Infraestructura\TramosOficiales;
+use App\Modulos\Tarifario\Dominio\FormaDeRecargo;
 use App\Modulos\Tarifario\Dominio\ModeloDeTarifa;
 use App\Modulos\Tarifario\Infraestructura\CatalogoDeTarifas;
 
@@ -34,13 +35,13 @@ final class Relato
         'documento' => 'Documento', 'numero' => 'Número', 'categoria' => 'Categoría', 'fecha_emision' => 'Emitido', 'fecha_vencimiento' => 'Vence', 'archivo' => 'Archivo',
         'placa' => 'Placa', 'tipo' => 'Tipo', 'configuracion' => 'Configuración', 'carroceria' => 'Carrocería', 'carga_util_kg' => 'Carga útil',
         'marca' => 'Marca', 'modelo' => 'Modelo', 'anio' => 'Año', 'propio' => 'Propia',
-        'convenio' => 'Para', 'tipo_carga' => 'Carga', 'cobro' => 'Se cobra', 'precio' => 'Precio sin IGV', 'desde' => 'Desde', 'hasta' => 'Hasta',
+        'convenio' => 'Para', 'tipo_carga' => 'Carga', 'cobro' => 'Se cobra', 'forma' => 'Se cobra', 'precio' => 'Precio sin IGV', 'porcentaje' => 'Porcentaje', 'costo' => 'Costo por km', 'desde' => 'Desde', 'hasta' => 'Hasta',
         'todas_las_sucursales' => 'Todas las sucursales', 'sucursales' => 'Sucursales',
         'excepciones' => 'Excepciones', 'sesiones_cerradas' => 'Sesiones cerradas', 'segundo_factor' => 'Segundo factor',
         'filas' => 'Filas', 'permiso' => 'Necesitaba',
     ];
 
-    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'tarifa' => 'Tarifas', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
+    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'tarifa' => 'Tarifas', 'recargo' => 'Recargos', 'costo_km' => 'Costo por kilómetro', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
 
     private const ESTADOS = ['INVITADO' => 'Invitado', 'ACTIVO' => 'Activo', 'SUSPENDIDO' => 'Suspendido', 'INACTIVO' => 'Inactivo'];
 
@@ -106,6 +107,8 @@ final class Relato
             $e->entidad === 'conductor' && $e->entidad_id !== null => $this->conductores[$e->entidad_id] ??= Conductor::withTrashed()->find($e->entidad_id)?->nombreCompleto() ?? 'Otro conductor',
             $e->entidad === 'ruta' && $e->entidad_id !== null => $this->rutas[$e->entidad_id] ??= Ruta::withTrashed()->whereKey($e->entidad_id)->value('nombre') ?? 'Otra ruta',
             $e->entidad === 'tarifa' && $e->entidad_id !== null => 'Tarifa de '.(($e->valores_despues ?? $e->valores_antes)['nombre'] ?? 'otra ruta'),
+            $e->entidad === 'recargo' && $e->entidad_id !== null => 'Recargo: '.(($e->valores_despues ?? $e->valores_antes)['nombre'] ?? 'otro'),
+            $e->entidad === 'costo_km' && $e->entidad_id !== null => 'Costo por km de '.(($e->valores_despues ?? $e->valores_antes)['nombre'] ?? 'otra unidad'),
             in_array($e->entidad, ['vehiculo', 'remolque'], true) && $e->entidad_id !== null => $this->placas[$e->entidad_id] ??= $this->placa($e->entidad, $e->entidad_id),
             $e->entidad === 'documento_adjunto' && $e->entidad_id !== null => $this->documento($e->valores_despues ?? $e->valores_antes ?? []),
             $e->entidad === 'permiso_empresa' => 'Rol '.$this->rol($e->valores_despues['rol'] ?? ''),
@@ -140,7 +143,9 @@ final class Relato
             $campo === 'tipo_carga' => $valor === null ? 'cualquier carga' : mb_strtolower($this->tarifas->cargas()[$valor] ?? 'otra'),
             $campo === 'hasta' && $valor === null => 'sin fecha final',
             $campo === 'cobro' => mb_strtolower(ModeloDeTarifa::tryFrom((string) $valor)?->nombre() ?? 'de otra forma'),
-            $campo === 'precio' => 'S/ '.number_format(intdiv((int) $valor, 100)).'.'.sprintf('%02d', (int) $valor % 100),
+            $campo === 'forma' => mb_strtolower(FormaDeRecargo::tryFrom((string) $valor)?->nombre() ?? 'de otra forma'),
+            $campo === 'porcentaje' => rtrim(rtrim(sprintf('%d.%02d', intdiv((int) $valor, 100), (int) $valor % 100), '0'), '.').' %',
+            in_array($campo, ['precio', 'costo'], true) => 'S/ '.number_format(intdiv((int) $valor, 100)).'.'.sprintf('%02d', (int) $valor % 100),
             is_bool($valor) => $valor ? 'sí' : 'no',
             $valor === null, $valor === [], $valor === '' => 'ninguna',
             $campo === 'rol' => $this->rol((string) $valor),

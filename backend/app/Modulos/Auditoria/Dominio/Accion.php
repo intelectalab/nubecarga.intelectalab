@@ -14,7 +14,7 @@ final class Accion
         'UNIDADES' => 'Unidades y remolques',
         'CONDUCTORES' => 'Conductores',
         'RUTAS' => 'Rutas',
-        'TARIFAS' => 'Tarifas',
+        'TARIFAS' => 'Tarifas, recargos y costos',
         'DOCUMENTOS' => 'Documentos',
         'SIN_PERMISO' => 'Intentos sin permiso',
         'EXPORTACIONES' => 'Exportaciones',
@@ -45,6 +45,14 @@ final class Accion
         'CERRO_TARIFA' => 'Cerró la vigencia',
         'ANULO_TARIFA' => 'Anuló una tarifa',
         'REABRIO_TARIFA' => 'Volvió a dejar vigente',
+        'CREO_RECARGO' => 'Registró un recargo',
+        'CERRO_RECARGO' => 'Cerró la vigencia',
+        'ANULO_RECARGO' => 'Anuló un recargo',
+        'REABRIO_RECARGO' => 'Volvió a dejar vigente',
+        'CREO_COSTO' => 'Registró un costo',
+        'CERRO_COSTO' => 'Cerró la vigencia',
+        'ANULO_COSTO' => 'Anuló un costo',
+        'REABRIO_COSTO' => 'Volvió a dejar vigente',
         'SUBIO_DOCUMENTO' => 'Subió',
         'RENOVO_DOCUMENTO' => 'Renovó',
         'ABRIO_DOCUMENTO' => 'Abrió',
@@ -64,8 +72,9 @@ final class Accion
         'EXPORTACIONES' => ['EXPORTO'],
     ];
 
-    /** Gestionar usuarios y cambiar tarifas son acciones críticas (doc 17). */
-    public const CRITICAS = ['INVITO', 'CAMBIO_PERMISOS', 'SUSPENDIO', 'REACTIVO', 'QUITO_SEGUNDO_FACTOR', 'CREO_TARIFA', 'CERRO_TARIFA', 'ANULO_TARIFA', 'REABRIO_TARIFA'];
+    /** Gestionar usuarios, cambiar tarifas y cambiar el costeo son acciones críticas (doc 17). */
+    public const CRITICAS = ['INVITO', 'CAMBIO_PERMISOS', 'SUSPENDIO', 'REACTIVO', 'QUITO_SEGUNDO_FACTOR', 'CREO_TARIFA', 'CERRO_TARIFA', 'ANULO_TARIFA', 'REABRIO_TARIFA',
+        'CREO_RECARGO', 'CERRO_RECARGO', 'ANULO_RECARGO', 'REABRIO_RECARGO', 'CREO_COSTO', 'CERRO_COSTO', 'ANULO_COSTO', 'REABRIO_COSTO'];
 
     public static function nombre(string $codigo): string
     {

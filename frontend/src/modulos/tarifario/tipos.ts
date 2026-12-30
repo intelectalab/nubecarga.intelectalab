@@ -6,7 +6,8 @@ export type Modelo = "VIAJE" | "TONELADA" | "KILOMETRO" | "PALETA" | "BULTO";
 
 export type Tarifa = {
   id: string;
-  ruta: { id: string; nombre: string; km: number; estado: string };
+  /** Null: sirve para cualquier ruta sin precio propio, y es por kilómetro. */
+  ruta: { id: string; nombre: string; km: number; estado: string } | null;
   /** Con cliente es un convenio. */
   cliente: { id: string; nombre: string; estado: string } | null;
   unidad: string;
@@ -21,6 +22,8 @@ export type Tarifa = {
   estado: "VIGENTE" | "PROGRAMADA" | "CERRADA" | "ANULADA";
   /** Días que faltan, solo si vence pronto y no hay otra que siga. */
   vence_en: number | null;
+  /** No cubre el costo por kilómetro de esa unidad. */
+  bajo_costo: boolean;
   se_puede_anular: boolean;
   autor: string;
   registrado: string;
@@ -56,6 +59,7 @@ export function estadoDe(t: Tarifa): { nombre: string; tono: "ok" | "info" | "al
   return { nombre: t.vence_en === 0 ? "Vence hoy" : t.vence_en === 1 ? "Vence mañana" : `Vence en ${t.vence_en} días`, tono: "alerta" };
 }
 
+export const rutaDe = (t: Pick<Tarifa, "ruta">) => t.ruta?.nombre ?? "Cualquier ruta";
 export const cargaDe = (t: Tarifa) => t.carga ?? "Cualquier carga";
 export const precioDe = (t: Pick<Tarifa, "precio" | "modelo">) => `${dinero(t.precio)} ${MODELOS[t.modelo].por}`;
 export const vigenciaDe = (t: Tarifa) => t.vigencia_hasta ? `${fechaCorta(t.vigencia_desde)} al ${fechaCorta(t.vigencia_hasta)}` : `Desde el ${fechaCorta(t.vigencia_desde)}`;
