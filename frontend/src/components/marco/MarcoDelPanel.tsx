@@ -3,7 +3,7 @@
 import { Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Aviso } from "@/components/ui";
+import { Aviso, AvisosFlotantes } from "@/components/ui";
 import { comoErrorDeApi, pedir, SESION_TERMINADA, type ErrorDeApi } from "@/lib/api";
 import { tituloDe } from "./menu";
 import { MenuLateral } from "./MenuLateral";
@@ -79,6 +79,7 @@ export function MarcoDelPanel({ children }: { children: ReactNode }) {
           {sesion && <ContextoSesion value={sesion}>{children}</ContextoSesion>}
         </main>
       </div>
+      <AvisosFlotantes />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
 import { Aviso, Boton, EnlaceBoton, Etiqueta, Indicador, Listado, Selector, type Columna } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
+import { avisar } from "@/lib/avisos";
 import { useLista } from "@/lib/useLista";
 import { lugares, useUbigeos } from "@/lib/useUbigeos";
 import { PanelDeCliente } from "./PanelDeCliente";
@@ -35,7 +36,6 @@ function Contenido() {
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [vuelta, setVuelta] = useState(0);
   const [registrando, setRegistrando] = useState(false);
-  const [hecho, setHecho] = useState<string>();
 
   useEffect(() => {
     let vigente = true;
@@ -80,8 +80,7 @@ function Contenido() {
         buscador="Nombre, documento o contacto"
         exportacion="/clientes/exportacion"
         vacio={lista.hayFiltros ? "Ningún cliente coincide con lo que busca. Pruebe con otro nombre o limpie los filtros." : "Todavía no hay clientes. Registre el primero con su RUC o DNI."}
-        hecho={hecho}
-        acciones={<Boton tamano="chico" onClick={() => { setHecho(undefined); setRegistrando(true); }}>Registrar cliente</Boton>}
+        acciones={<Boton tamano="chico" onClick={() => setRegistrando(true)}>Registrar cliente</Boton>}
         nota={`Órdenes, facturado${veMargenes ? ", margen" : ""}, por cobrar y días de pago se llenarán cuando existan los viajes, la facturación y las cobranzas.`}
         filtros={<>
           <Selector etiqueta="Estado" etiquetaOculta className="max-sm:w-full" value={lista.filtros.estado} onChange={(e) => lista.filtrar({ estado: e.target.value })}>
@@ -103,7 +102,7 @@ function Contenido() {
         {registrando && (
           <PanelDeCliente
             alCerrar={() => setRegistrando(false)}
-            alTerminar={(mensaje) => { setRegistrando(false); setHecho(mensaje); setVuelta((v) => v + 1); lista.recargar(); }}
+            alTerminar={(mensaje) => { setRegistrando(false); avisar(mensaje); setVuelta((v) => v + 1); lista.recargar(); }}
           />
         )}
       </Listado>

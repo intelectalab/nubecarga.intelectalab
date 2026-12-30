@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
 import { Aviso, Boton, EnlaceBoton, Etiqueta, Indicador, Listado, Selector, type Columna } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
+import { avisar } from "@/lib/avisos";
 import { useLista } from "@/lib/useLista";
 import { PanelDeUnidad } from "./PanelDeUnidad";
 import { ESTADOS, kilos, marcaYModelo, nombreDeTipo, TIPOS, type Unidad } from "./tipos";
@@ -39,7 +40,6 @@ function Contenido() {
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [vuelta, setVuelta] = useState(0);
   const [registrando, setRegistrando] = useState(false);
-  const [hecho, setHecho] = useState<string>();
 
   useEffect(() => {
     let vigente = true;
@@ -85,8 +85,7 @@ function Contenido() {
         buscador="Placa, marca o modelo"
         exportacion="/unidades/exportacion"
         vacio={lista.hayFiltros ? "Ninguna unidad coincide con lo que busca. Pruebe con otra placa o limpie los filtros." : gestiona ? "Todavía no hay unidades. Registre la primera con su placa." : "Todavía no hay unidades registradas."}
-        hecho={hecho}
-        acciones={gestiona && <Boton tamano="chico" onClick={() => { setHecho(undefined); setRegistrando(true); }}>Registrar unidad</Boton>}
+        acciones={gestiona && <Boton tamano="chico" onClick={() => setRegistrando(true)}>Registrar unidad</Boton>}
         nota="El tracto y la carreta son unidades separadas, con placa propia. Kilometraje, costo por km y disponibilidad se llenarán cuando existan los viajes, el combustible y el taller."
         filtros={<>
           <Selector etiqueta="Tipo" etiquetaOculta className="max-sm:w-full" value={lista.filtros.tipo} onChange={(e) => lista.filtrar({ tipo: e.target.value, configuracion: "", carroceria: "" })}>
@@ -113,7 +112,7 @@ function Contenido() {
         {registrando && (
           <PanelDeUnidad
             alCerrar={() => setRegistrando(false)}
-            alTerminar={(mensaje) => { setRegistrando(false); setHecho(mensaje); setVuelta((v) => v + 1); lista.recargar(); }}
+            alTerminar={(mensaje) => { setRegistrando(false); avisar(mensaje); setVuelta((v) => v + 1); lista.recargar(); }}
           />
         )}
       </Listado>

@@ -9,7 +9,12 @@ final class Ruc
     /** Comprueba el dígito verificador. No confirma que SUNAT lo tenga activo. */
     public static function esValido(string $ruc): bool
     {
-        return preg_match('/^(10|15|16|17|20)\d{9}$/', $ruc) === 1 && (int) $ruc[10] === self::digito($ruc);
+        return preg_match('/^\d{11}$/', $ruc) === 1 && self::empiezaBien($ruc) && (int) $ruc[10] === self::digito($ruc);
+    }
+
+    public static function empiezaBien(string $ruc): bool
+    {
+        return in_array(substr($ruc, 0, 2), ['10', '15', '16', '17', '20'], true);
     }
 
     public static function digito(string $base): int

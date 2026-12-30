@@ -116,7 +116,8 @@ class ClientesTest extends CasoConBase
     }
 
     #[Test]
-    #[TestWith([['numero_documento' => '20131312956'], 'numero_documento', 'Ese RUC no existe: su último dígito no corresponde. Revise si falta o sobra algún número.'])]
+    #[TestWith([['numero_documento' => '20131312956'], 'numero_documento', 'Hay un número mal escrito. Según los 10 primeros, el RUC debería terminar en 5, y escribió 6. Compare los 11 con la ficha RUC; el error puede estar en cualquiera.'])]
+    #[TestWith([['numero_documento' => '99131312955'], 'numero_documento', 'El RUC empieza con 10, 15, 16, 17 o 20, y escribió 99.'])]
     #[TestWith([['numero_documento' => '2013131295'], 'numero_documento', 'El RUC tiene 11 dígitos y escribió 10.'])]
     #[TestWith([['tipo_documento' => 'DNI', 'numero_documento' => '1234567A'], 'numero_documento', 'El DNI solo lleva números.'])]
     #[TestWith([['tipo_documento' => 'CE'], 'tipo_documento', null])]

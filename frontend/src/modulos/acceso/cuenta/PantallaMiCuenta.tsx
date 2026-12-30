@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
 import { Aviso, Boton, Etiqueta, Tarjeta } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
+import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
 import { AvisoDeError } from "../AvisoDeError";
 import { VentanaDeSegundoFactor, type Tramite } from "./VentanaDeSegundoFactor";
@@ -15,7 +16,6 @@ export function PantallaMiCuenta() {
   const [estado, setEstado] = useState<Estado>();
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [tramite, setTramite] = useState<Tramite>();
-  const [hecho, setHecho] = useState<string>();
   const [vuelta, setVuelta] = useState(0);
 
   useEffect(() => {
@@ -27,7 +27,6 @@ export function PantallaMiCuenta() {
   }, [vuelta]);
 
   function abrir(cual: Tramite) {
-    setHecho(undefined);
     setTramite(cual);
   }
 
@@ -47,7 +46,6 @@ export function PantallaMiCuenta() {
         <p className="mt-2 leading-relaxed text-gris">
           Además de su contraseña, pide un código que cambia cada 30 segundos en su celular. Así, quien descubra su contraseña no podrá entrar.
         </p>
-        {hecho && <Aviso tono="ok" className="mt-4">{hecho}</Aviso>}
         {falla && (
           <div className="mt-4">
             <AvisoDeError error={falla} />
@@ -76,7 +74,7 @@ export function PantallaMiCuenta() {
         <VentanaDeSegundoFactor
           tramite={tramite}
           alCerrar={() => { setTramite(undefined); setVuelta((v) => v + 1); }}
-          alTerminar={(mensaje) => { setTramite(undefined); setHecho(mensaje); setVuelta((v) => v + 1); }}
+          alTerminar={(mensaje) => { setTramite(undefined); avisar(mensaje); setVuelta((v) => v + 1); }}
         />
       )}
     </div>

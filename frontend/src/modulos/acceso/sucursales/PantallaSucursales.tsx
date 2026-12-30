@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
 import { Aviso, Boton, Listado, type Columna } from "@/components/ui";
 import { useLista } from "@/lib/useLista";
+import { avisar } from "@/lib/avisos";
 import { VentanaDeSucursal, type Sucursal } from "./VentanaDeSucursal";
 
 const SIN_FILTROS = {};
@@ -23,11 +24,9 @@ function Contenido() {
     ordenInicial: { clave: "nombre", direccion: "asc" },
   });
   const [abierta, setAbierta] = useState<Sucursal | "nueva">();
-  const [hecho, setHecho] = useState<string>();
   const puedeCambiar = usuario.todas_las_sucursales;
 
   function abrir(cual: Sucursal | "nueva") {
-    setHecho(undefined);
     setAbierta(cual);
   }
 
@@ -48,7 +47,6 @@ function Contenido() {
       buscador="Buscar por nombre o dirección"
       exportacion="/sucursales/exportacion"
       vacio={lista.hayFiltros ? "Ninguna sucursal coincide con lo que busca." : "Todavía no hay sucursales. Cree la primera, por ejemplo «Lima»."}
-      hecho={hecho}
       acciones={<Boton tamano="chico" disabled={!puedeCambiar} onClick={() => abrir("nueva")}>Crear sucursal</Boton>}
       nota={<>
         {!puedeCambiar && "Usted ve solo sus sucursales. Para cambiarlas necesita acceso a todas. "}
@@ -59,7 +57,7 @@ function Contenido() {
         <VentanaDeSucursal
           sucursal={abierta === "nueva" ? undefined : abierta}
           alCerrar={() => setAbierta(undefined)}
-          alTerminar={(mensaje) => { setAbierta(undefined); setHecho(mensaje); lista.recargar(); }}
+          alTerminar={(mensaje) => { setAbierta(undefined); avisar(mensaje); lista.recargar(); }}
         />
       )}
     </Listado>

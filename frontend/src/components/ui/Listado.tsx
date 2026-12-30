@@ -24,14 +24,12 @@ type Props<T, F extends Record<string, string>> = {
   filtros?: ReactNode;
   acciones?: ReactNode;
   nota?: ReactNode;
-  /** Resultado de la última acción, por ejemplo «Se guardaron los cambios». */
-  hecho?: string;
   /** Ventanas de la pantalla. */
   children?: ReactNode;
 };
 
 /** Lista completa: título, acciones, buscador, filtros, tabla, páginas, Excel y sus estados de carga, vacío y error. */
-export function Listado<T, F extends Record<string, string>>({ titulo, lista, columnas, claveDe, cosa, buscador, exportacion, vacio, filtros, acciones, nota, hecho, children }: Props<T, F>) {
+export function Listado<T, F extends Record<string, string>>({ titulo, lista, columnas, claveDe, cosa, buscador, exportacion, vacio, filtros, acciones, nota, children }: Props<T, F>) {
   const [exportando, setExportando] = useState(false);
   const [falla, setFalla] = useState<ErrorDeApi>();
 
@@ -62,7 +60,6 @@ export function Listado<T, F extends Record<string, string>>({ titulo, lista, co
         {lista.hayFiltros && <Boton tono="linea" tamano="chico" onClick={lista.limpiar}>Limpiar filtros</Boton>}
       </div>
 
-      {hecho && <Aviso tono="ok" className="m-4">{hecho}</Aviso>}
       {falla && <Aviso tono="critico" className="m-4" titulo={falla.partes.titulo}>{falla.partes.detalle}</Aviso>}
 
       {lista.error && !lista.cargando ? (

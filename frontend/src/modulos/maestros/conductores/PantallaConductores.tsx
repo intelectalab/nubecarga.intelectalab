@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
 import { Aviso, Boton, EnlaceBoton, Etiqueta, Indicador, Listado, Selector, type Columna } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
+import { avisar } from "@/lib/avisos";
 import { useLista } from "@/lib/useLista";
 import { CATEGORIAS } from "@/modulos/documentos/tipos";
 import { PanelDeConductor } from "./PanelDeConductor";
@@ -35,7 +36,6 @@ function Contenido() {
   const [resumen, setResumen] = useState<Resumen>();
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [ventana, setVentana] = useState<"registro" | "sctr">();
-  const [hecho, setHecho] = useState<string>();
   const [vuelta, setVuelta] = useState(0);
 
   useEffect(() => {
@@ -47,7 +47,6 @@ function Contenido() {
   }, [vuelta]);
 
   function abrir(cual: "registro" | "sctr") {
-    setHecho(undefined);
     setVentana(cual);
   }
 
@@ -75,7 +74,6 @@ function Contenido() {
   return (
     <div className="grid gap-5">
       {falla && <Aviso tono="critico" titulo={falla.partes.titulo}>{falla.partes.detalle}</Aviso>}
-      {hecho && <Aviso tono="ok">{hecho}</Aviso>}
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <Indicador titulo="Conductores habilitados" valor={de(resumen?.habilitados)} detalle="Licencia y SCTR vigentes" tono={resumen && resumen.habilitados < resumen.activos ? "critico" : "ok"} />
         <Indicador titulo="SCTR vigente" valor={de(resumen?.con_sctr)} detalle="Conductores activos" tono={resumen && resumen.con_sctr < resumen.activos ? "critico" : "ok"} />
@@ -111,7 +109,7 @@ function Contenido() {
         </>}
       >
         {ventana === "registro" && <PanelDeConductor alCerrar={() => setVentana(undefined)} alTerminar={(_, id) => push(`/panel/conductores/${id}`)} />}
-        {ventana === "sctr" && <PanelDeSctr alCerrar={() => setVentana(undefined)} alTerminar={(mensaje) => { setVentana(undefined); setHecho(mensaje); setVuelta((v) => v + 1); lista.recargar(); }} />}
+        {ventana === "sctr" && <PanelDeSctr alCerrar={() => setVentana(undefined)} alTerminar={(mensaje) => { setVentana(undefined); avisar(mensaje); setVuelta((v) => v + 1); lista.recargar(); }} />}
       </Listado>
     </div>
   );

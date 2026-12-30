@@ -1,5 +1,6 @@
 // Componentes compartidos por todas las pantallas. Si falta uno, se agrega aquí.
 export { Aviso } from "./Aviso";
+export { AvisosFlotantes } from "./AvisosFlotantes";
 export { Boton, EnlaceBoton } from "./Boton";
 export { Buscador } from "./Buscador";
 export { Campo } from "./Campo";

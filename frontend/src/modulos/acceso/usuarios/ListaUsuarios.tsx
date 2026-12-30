@@ -5,6 +5,7 @@ import { useSesion } from "@/components/marco/sesion";
 import { Boton, Etiqueta, Listado, Selector, type Columna } from "@/components/ui";
 import { fechaCompleta, haceCuanto } from "@/lib/fechas";
 import { useLista } from "@/lib/useLista";
+import { avisar } from "@/lib/avisos";
 import { PanelDeUsuario } from "./PanelDeUsuario";
 import { ESTADOS, type Opciones, type Usuario } from "./tipos";
 
@@ -20,10 +21,8 @@ export function ListaUsuarios({ opciones, alCambiar }: { opciones?: Opciones; al
   });
   /** «nuevo» invita; un id abre a esa persona. */
   const [abierto, setAbierto] = useState<string>();
-  const [hecho, setHecho] = useState<string>();
 
   function abrir(id: string) {
-    setHecho(undefined);
     setAbierto(id);
   }
 
@@ -48,7 +47,6 @@ export function ListaUsuarios({ opciones, alCambiar }: { opciones?: Opciones; al
       buscador="Buscar por nombre o correo"
       exportacion="/usuarios/exportacion"
       vacio="Ningún usuario coincide con lo que busca. Pruebe con otro nombre o limpie los filtros."
-      hecho={hecho}
       acciones={<Boton tamano="chico" disabled={!opciones} onClick={() => abrir("nuevo")}>Invitar usuario</Boton>}
       nota="Cada persona activa su segundo factor desde «Mi cuenta». Los conductores entrarán por su app y los clientes por su portal cuando existan."
       filtros={<>
@@ -83,7 +81,7 @@ export function ListaUsuarios({ opciones, alCambiar }: { opciones?: Opciones; al
           alCerrar={() => setAbierto(undefined)}
           alTerminar={(mensaje) => {
             setAbierto(undefined);
-            setHecho(mensaje);
+            avisar(mensaje);
             lista.recargar();
             alCambiar();
           }}

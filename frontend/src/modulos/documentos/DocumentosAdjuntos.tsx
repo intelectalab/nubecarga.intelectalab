@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Aviso, Boton, Confirmacion, Dialogo, Etiqueta, Tarjeta } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
+import { avisar } from "@/lib/avisos";
 import { fechaCompleta, fechaCorta } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
 import { PanelDeDocumento } from "./PanelDeDocumento";
@@ -27,7 +28,6 @@ export function DocumentosAdjuntos({ ruta, titular, gestiona, alRetirar, nota, a
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [vuelta, setVuelta] = useState(0);
   const [ventana, setVentana] = useState<Ventana>();
-  const [hecho, setHecho] = useState<string>();
   const [abriendo, setAbriendo] = useState<string>();
   const [sinAbrir, setSinAbrir] = useState<ErrorDeApi>();
 
@@ -40,13 +40,12 @@ export function DocumentosAdjuntos({ ruta, titular, gestiona, alRetirar, nota, a
   }, [ruta, vuelta]);
 
   function abrir(nueva: Ventana) {
-    setHecho(undefined);
     setSinAbrir(undefined);
     setVentana(nueva);
   }
   function terminar(mensaje: string) {
     setVentana(undefined);
-    setHecho(mensaje);
+    avisar(mensaje);
     setVuelta((v) => v + 1);
     alCambiar?.();
   }
@@ -73,12 +72,7 @@ export function DocumentosAdjuntos({ ruta, titular, gestiona, alRetirar, nota, a
   return (
     <Tarjeta>
       <h3 className="border-b border-linea px-4 py-3 font-bold">Documentos</h3>
-      {(hecho || sinAbrir) && (
-        <div className="px-4 pt-4">
-          {hecho && <Aviso tono="ok">{hecho}</Aviso>}
-          {sinAbrir && <Aviso tono="critico" titulo={sinAbrir.partes.titulo}>{sinAbrir.partes.detalle}</Aviso>}
-        </div>
-      )}
+      {sinAbrir && <Aviso tono="critico" className="mx-4 mt-4" titulo={sinAbrir.partes.titulo}>{sinAbrir.partes.detalle}</Aviso>}
       {falla && (
         <div className="p-4">
           <AvisoDeError error={falla} />

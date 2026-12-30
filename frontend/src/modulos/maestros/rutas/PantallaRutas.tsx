@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
 import { Aviso, Boton, EnlaceBoton, Etiqueta, Indicador, Listado, Selector, type Columna } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
+import { avisar } from "@/lib/avisos";
 import { useLista } from "@/lib/useLista";
 import { lugares, useUbigeos } from "@/lib/useUbigeos";
 import { PanelDeRuta } from "./PanelDeRuta";
@@ -34,7 +35,6 @@ function Contenido() {
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [vuelta, setVuelta] = useState(0);
   const [registrando, setRegistrando] = useState(false);
-  const [hecho, setHecho] = useState<string>();
 
   useEffect(() => {
     let vigente = true;
@@ -74,8 +74,7 @@ function Contenido() {
         buscador="Nombre, origen o destino"
         exportacion="/rutas/exportacion"
         vacio={lista.hayFiltros ? "Ninguna ruta coincide con lo que busca. Pruebe con otro nombre o limpie los filtros." : `Todavía no hay rutas.${puede("GESTIONAR_RUTAS") ? " Registre la primera con su origen y su destino." : ""}`}
-        hecho={hecho}
-        acciones={puede("GESTIONAR_RUTAS") && <Boton tamano="chico" onClick={() => { setHecho(undefined); setRegistrando(true); }}>Registrar ruta</Boton>}
+        acciones={puede("GESTIONAR_RUTAS") && <Boton tamano="chico" onClick={() => setRegistrando(true)}>Registrar ruta</Boton>}
         nota="Los kilómetros reales son la distancia de carretera. Los virtuales los fija el MTC para la detracción y se verán al cargar su tabla."
         filtros={<>
           <Selector etiqueta="Origen" etiquetaOculta className="max-sm:w-full" value={lista.filtros.origen} onChange={(e) => lista.filtrar({ origen: e.target.value })}>
@@ -93,7 +92,7 @@ function Contenido() {
           </Selector>
         </>}
       >
-        {registrando && <PanelDeRuta alCerrar={() => setRegistrando(false)} alTerminar={(mensaje) => { setRegistrando(false); setHecho(mensaje); setVuelta((v) => v + 1); lista.recargar(); }} />}
+        {registrando && <PanelDeRuta alCerrar={() => setRegistrando(false)} alTerminar={(mensaje) => { setRegistrando(false); avisar(mensaje); setVuelta((v) => v + 1); lista.recargar(); }} />}
       </Listado>
     </div>
   );

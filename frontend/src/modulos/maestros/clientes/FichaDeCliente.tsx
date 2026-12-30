@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
 import { Aviso, Boton, Confirmacion, Dialogo, Etiqueta, TarjetaDeDatos } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
+import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
 import { PanelDeCliente } from "./PanelDeCliente";
@@ -22,7 +23,6 @@ function Contenido({ id }: { id: string }) {
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [vuelta, setVuelta] = useState(0);
   const [ventana, setVentana] = useState<"editar" | "estado">();
-  const [hecho, setHecho] = useState<string>();
 
   useEffect(() => {
     let vigente = true;
@@ -33,12 +33,11 @@ function Contenido({ id }: { id: string }) {
   }, [id, vuelta]);
 
   function abrir(cual: typeof ventana) {
-    setHecho(undefined);
     setVentana(cual);
   }
   function terminar(mensaje: string) {
     setVentana(undefined);
-    setHecho(mensaje);
+    avisar(mensaje);
     setVuelta((v) => v + 1);
   }
 
@@ -55,7 +54,6 @@ function Contenido({ id }: { id: string }) {
         </div>
       )}
       {!cliente && !falla && <p role="status" className="text-gris">Cargando…</p>}
-      {hecho && <Aviso tono="ok">{hecho}</Aviso>}
       {cliente && (
         <>
           <div className="flex flex-wrap items-start justify-between gap-4">
