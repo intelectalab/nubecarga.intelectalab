@@ -5,11 +5,14 @@ import Link from "next/link";
 import { ChevronRight, CircleUserRound, LogOut, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Globo } from "@/components/ui";
-import { estaEn, gruposPara, INICIO, MI_CUENTA, type Entrada, type Grupo } from "./menu";
-import type { Sesion } from "./sesion";
+import type { Persona } from "./Marco";
+import { estaEn, type Entrada, type EntradaConIcono, type Grupo } from "./menu";
 
 type Props = {
-  sesion?: Sesion;
+  /** Sin ella todavía se está comprobando la sesión. */
+  persona?: Persona;
+  enlaces: EntradaConIcono[];
+  grupos: Grupo[];
   ruta: string;
   plegado?: boolean;
   saliendo: boolean;
@@ -29,8 +32,7 @@ const texto = (plegado: boolean) => `shrink-0 whitespace-nowrap transition-opaci
 const plegable = (abierto: boolean) => `grid transition-[grid-template-rows,opacity] duration-200 ease-out ${abierto ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0"}`;
 
 /** Menú del sistema. Desplegado muestra grupos; plegado, un ícono por grupo con sus pantallas al lado. */
-export function MenuLateral({ sesion, ruta, plegado = false, saliendo, alSalir, alElegir }: Props) {
-  const grupos = sesion ? gruposPara(sesion) : [];
+export function MenuLateral({ persona, enlaces, grupos, ruta, plegado = false, saliendo, alSalir, alElegir }: Props) {
   // El grupo de la pantalla actual está abierto; si solo hay un grupo, también. Lo que la persona abra o cierre vale hasta cambiar de pantalla.
   const [elegido, setElegido] = useState<{ ruta: string; grupo?: string }>();
   const actual = grupos.find((g) => g.entradas.some((e) => estaEn(ruta, e.ruta)))?.nombre ?? (grupos.length === 1 ? grupos[0].nombre : undefined);
@@ -46,26 +48,26 @@ export function MenuLateral({ sesion, ruta, plegado = false, saliendo, alSalir, 
       </div>
 
       <nav aria-label="Principal" className="py-2">
-        {!sesion && <p className="sr-only">Cargando el menú…</p>}
-        {sesion && (
+        {!persona && <p className="sr-only">Cargando el menú…</p>}
+        {persona && (
           <>
-            <Enlace ruta={INICIO.ruta} nombre={INICIO.nombre} icono={INICIO.icono} activa={ruta === INICIO.ruta} plegado={plegado} alElegir={alElegir} />
+            {enlaces.map((e) => <Enlace key={e.ruta} ruta={e.ruta} nombre={e.nombre} icono={e.icono} pronto={e.pronto} activa={estaEn(ruta, e.ruta)} plegado={plegado} alElegir={alElegir} />)}
             {grupos.map((g) => <GrupoDelMenu key={g.nombre} grupo={g} ruta={ruta} plegado={plegado} abierto={abierto === g.nombre} alCambiar={() => setElegido({ ruta, grupo: abierto === g.nombre ? undefined : g.nombre })} alElegir={alElegir} />)}
           </>
         )}
       </nav>
 
-      {sesion && (
+      {persona && (
         <div className="mt-auto border-t border-superficie/20 py-2">
           <div aria-hidden={plegado} className={plegable(!plegado)}>
             <div className="min-h-0 overflow-hidden">
               <div className="w-62 px-4 pt-1 pb-2 text-sm">
-                <p className="font-semibold wrap-break-word text-superficie">{sesion.usuario.nombre}</p>
-                <p>{sesion.usuario.rol.nombre}</p>
+                <p className="font-semibold wrap-break-word text-superficie">{persona.nombre}</p>
+                <p className="wrap-anywhere">{persona.detalle}</p>
               </div>
             </div>
           </div>
-          <Enlace ruta={MI_CUENTA} nombre="Mi cuenta" icono={CircleUserRound} activa={ruta === MI_CUENTA} plegado={plegado} alElegir={alElegir} />
+          {persona.cuenta && <Enlace ruta={persona.cuenta} nombre="Mi cuenta" icono={CircleUserRound} activa={ruta === persona.cuenta} plegado={plegado} alElegir={alElegir} />}
           <Globo texto="Cerrar sesión" oculto={!plegado}>
             <button type="button" onClick={alSalir} disabled={saliendo} aria-label={plegado ? "Cerrar sesión" : undefined} aria-busy={saliendo} className={`${clases(false)} disabled:opacity-60`}>
               <LogOut aria-hidden size={20} className="shrink-0" />
@@ -78,16 +80,19 @@ export function MenuLateral({ sesion, ruta, plegado = false, saliendo, alSalir, 
   );
 }
 
-function Enlace({ ruta, nombre, icono: Icono, activa, plegado, alElegir }: { ruta: string; nombre: string; icono: LucideIcon; activa: boolean; plegado: boolean; alElegir?: () => void }) {
+function Enlace({ ruta, nombre, icono: Icono, pronto, activa, plegado, alElegir }: { ruta: string; nombre: string; icono: LucideIcon; pronto?: boolean; activa: boolean; plegado: boolean; alElegir?: () => void }) {
   return (
     <Globo texto={nombre} oculto={!plegado}>
       <Link href={ruta} onClick={alElegir} aria-label={plegado ? nombre : undefined} aria-current={activa ? "page" : undefined} className={clases(activa)}>
         <Icono aria-hidden size={20} className="shrink-0" />
         <span className={texto(plegado)}>{nombre}</span>
+        {pronto && !plegado && <Pronto />}
       </Link>
     </Globo>
   );
 }
+
+const Pronto = () => <span className="ml-auto shrink-0 pl-2 text-xs font-normal opacity-80">Pronto</span>;
 
 function Pantallas({ entradas, ruta, sangria, alElegir }: { entradas: Entrada[]; ruta: string; sangria: string; alElegir?: () => void }) {
   return entradas.map((e) => {
@@ -95,6 +100,7 @@ function Pantallas({ entradas, ruta, sangria, alElegir }: { entradas: Entrada[];
     return (
       <Link key={e.ruta} href={e.ruta} onClick={alElegir} aria-current={activa ? "page" : undefined} className={`${FILA} min-h-10 py-2 pr-4 ${sangria} ${activa ? ACTIVA : APAGADA}`}>
         {e.nombre}
+        {e.pronto && <Pronto />}
       </Link>
     );
   });

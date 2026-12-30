@@ -10,6 +10,8 @@ const TAMANOS = {
 
 const TONOS = {
   principal: "bg-azul text-superficie not-disabled:hover:bg-azul-700",
+  /** Solo en la página pública: el rojo de la marca llama a pedir la demostración. */
+  marca: "bg-rojo text-superficie not-disabled:hover:bg-critico",
   linea: "border border-linea bg-superficie text-tinta not-disabled:hover:border-azul not-disabled:hover:text-azul",
   peligro: "bg-critico text-superficie not-disabled:hover:bg-rojo",
 };

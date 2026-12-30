@@ -131,7 +131,7 @@ class AislamientoTest extends CasoConBase
     #[Test]
     public function los_usuarios_de_la_base_no_tienen_privilegios_especiales(): void
     {
-        foreach (['pgsql' => 'nubecarga_app', 'pgsql_dueno' => 'nubecarga_dueno'] as $conexion => $usuario) {
+        foreach (['pgsql' => 'nubecarga_app', 'pgsql_dueno' => 'nubecarga_dueno', 'pgsql_plataforma' => 'nubecarga_plataforma'] as $conexion => $usuario) {
             $rol = DB::connection($conexion)->selectOne('SELECT rolname, rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = current_user');
             $this->assertSame([$usuario, false, false, false], array_values((array) $rol));
         }

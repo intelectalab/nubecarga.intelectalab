@@ -2,7 +2,9 @@ import { BriefcaseBusiness, House, ShieldCheck, Truck, type LucideIcon } from "l
 import type { Sesion } from "./sesion";
 
 /** Con varios permisos basta tener uno. */
-export type Entrada = { ruta: string; nombre: string; permiso?: string | string[]; soloAdministrador?: boolean };
+export type Entrada = { ruta: string; nombre: string; permiso?: string | string[]; soloAdministrador?: boolean; /** Se ve en el menú, pero solo cuenta qué habrá. */ pronto?: boolean };
+/** Pantalla que va directo en el menú, sin grupo. */
+export type EntradaConIcono = Entrada & { icono: LucideIcon };
 export type Grupo = { nombre: string; icono: LucideIcon; entradas: Entrada[] };
 
 export const INICIO = { ruta: "/panel", nombre: "Inicio", icono: House };

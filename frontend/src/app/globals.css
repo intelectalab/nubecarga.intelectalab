@@ -25,6 +25,8 @@
   --lateral: #0f3268;
   --lateral-activo: #27477a; /* al pasar el cursor */
   --lateral-texto: #c3d5ee;
+  --whatsapp: #0e8145; /* verde de WhatsApp, oscurecido para que se lea en blanco */
+  --estrella: #b87900;
 }
 
 /* En las pantallas se usan estas clases (bg-azul, text-gris, border-linea…), nunca colores fijos. */
@@ -51,6 +53,8 @@
   --color-lateral: var(--lateral);
   --color-lateral-activo: var(--lateral-activo);
   --color-lateral-texto: var(--lateral-texto);
+  --color-whatsapp: var(--whatsapp);
+  --color-estrella: var(--estrella);
   --font-titulo: var(--fuente-titulo), system-ui, sans-serif;
   --font-texto: var(--fuente-texto), system-ui, sans-serif;
 }

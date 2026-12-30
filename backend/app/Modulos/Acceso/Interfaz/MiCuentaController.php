@@ -3,11 +3,7 @@
 namespace App\Modulos\Acceso\Interfaz;
 
 use App\Modulos\Acceso\Aplicacion\SegundosFactores;
-use App\Modulos\Acceso\Dominio\CodigoTemporal;
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
+use App\Modulos\Acceso\Infraestructura\CodigoQr;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,10 +27,8 @@ final class MiCuentaController
     {
         $clave = $request->validate(['clave' => ['required', 'string', 'max:1000']])['clave'];
         $secreto = $this->factores->empezar($request->user(), $clave, $request)->secreto;
-        $dibujo = (new Writer(new ImageRenderer(new RendererStyle(220, 2), new SvgImageBackEnd)))
-            ->writeString(CodigoTemporal::direccion($secreto, $request->user()->email));
 
-        return $this->datos(['secreto' => $secreto, 'imagen' => 'data:image/svg+xml;base64,'.base64_encode($dibujo)], 201);
+        return $this->datos(['secreto' => $secreto, 'imagen' => CodigoQr::imagen($secreto, $request->user()->email)], 201);
     }
 
     public function confirmar(Request $request): JsonResponse

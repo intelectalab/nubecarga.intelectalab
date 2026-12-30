@@ -1,0 +1,54 @@
+Esta política explica qué datos personales tratamos, para qué y qué puede pedirnos usted. Se rige por la Ley N.º 29733, Ley de Protección de Datos Personales, y su reglamento.
+
+## 1. Quién es responsable de sus datos
+
+{razon_social}, con RUC {ruc} y domicilio en {direccion}. Correo para consultas y pedidos sobre datos personales: {correo}.
+
+## 2. Si nos escribe por la página
+
+El formulario de demostración guarda:
+
+- Su nombre, empresa, correo, tamaño de flota y plan de interés.
+- Su RUC, WhatsApp y mensaje, si los escribe.
+- La fecha, la dirección de internet desde la que escribe y el texto que aceptó, para poder demostrar su consentimiento.
+
+Los usamos solo para responder su solicitud y mostrarle el sistema. Solo los ve el equipo de NubeCarga. Dar los datos marcados como opcionales no es obligatorio. Sin los demás, no podemos atender su solicitud.
+
+## 3. Si usa el sistema
+
+De las personas con acceso guardamos su nombre, correo, rol, los ingresos que hacen y los cambios que registran, con su fecha y la dirección de internet. Sirve para prestar el servicio, protegerlo y saber quién hizo cada cambio. La contraseña se guarda de forma que nadie puede leerla.
+
+## 4. Los datos que registra cada empresa
+
+Cada empresa cliente registra datos de sus conductores, clientes y contactos. La responsable de esos datos es la empresa. NubeCarga los trata por encargo de ella y siguiendo sus instrucciones. Si usted es conductor o contacto de una empresa, diríjase primero a ella.
+
+## 5. Con quién se comparten
+
+No vendemos datos personales. Los conocen solo los proveedores que necesitamos para funcionar, como el alojamiento y el envío de correos: [COMPLETAR: nombre de cada proveedor y país donde guarda los datos]. También podemos entregarlos cuando una autoridad lo pida conforme a la ley.
+
+## 6. Cuánto tiempo los guardamos
+
+- Solicitudes de demostración: [COMPLETAR: por ejemplo, 12 meses desde el último contacto].
+- Datos del sistema: mientras dure el contrato y el tiempo que exijan las normas tributarias y laborales.
+
+## 7. Cookies
+
+El sistema usa solo cookies necesarias para mantener la sesión abierta y segura. La página no usa cookies de publicidad ni de seguimiento.
+
+## 8. Cómo los protegemos
+
+La información de cada empresa está separada de la de las demás. El acceso exige contraseña, hay un segundo paso de verificación disponible, y los cambios importantes quedan registrados.
+
+## 9. Sus derechos
+
+Puede pedirnos ver, corregir, eliminar o dejar de usar sus datos, y retirar su consentimiento en cualquier momento. Escriba a {correo} indicando su nombre y su pedido. Podemos pedirle algo que confirme que es usted. Responderemos dentro del plazo que fija la ley, sin costo.
+
+Si no está conforme con la respuesta, puede reclamar ante la Autoridad Nacional de Protección de Datos Personales, del Ministerio de Justicia y Derechos Humanos.
+
+## 10. Registro del banco de datos
+
+El banco de datos personales está inscrito con el código [COMPLETAR: código de inscripción en el Registro Nacional de Protección de Datos Personales].
+
+## 11. Cambios en esta política
+
+Si la cambiamos, publicaremos la versión nueva en esta página con su fecha.

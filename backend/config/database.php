@@ -49,6 +49,9 @@ return [
         // La aplicación: nubecarga_app no es dueño de las tablas y el bloqueo por empresa le aplica.
         'pgsql' => $pgsql(env('DB_USERNAME'), env('DB_PASSWORD')),
 
+        // El superadmin: ve empresas y solicitudes de demostración, nunca viajes, tarifas ni clientes de una empresa.
+        'pgsql_plataforma' => $pgsql(env('DB_PLATAFORMA_USERNAME'), env('DB_PLATAFORMA_PASSWORD')),
+
         // El dueño de las tablas, solo para migrar: php artisan migrate --database=pgsql_dueno
         'pgsql_dueno' => $pgsql(env('DB_DUENO_USERNAME'), env('DB_DUENO_PASSWORD')),
 

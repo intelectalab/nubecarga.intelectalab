@@ -43,9 +43,9 @@ final class CodigoTemporal
     }
 
     /** Lo que lee la cámara de la app. */
-    public static function direccion(#[\SensitiveParameter] string $secreto, string $correo): string
+    public static function direccion(#[\SensitiveParameter] string $secreto, string $correo, string $emisor = 'NubeCarga'): string
     {
-        return 'otpauth://totp/NubeCarga:'.rawurlencode($correo).'?'.http_build_query(['secret' => $secreto, 'issuer' => 'NubeCarga']);
+        return 'otpauth://totp/'.rawurlencode($emisor).':'.rawurlencode($correo).'?'.http_build_query(['secret' => $secreto, 'issuer' => $emisor], encoding_type: PHP_QUERY_RFC3986);
     }
 
     public static function base32(string $bytes): string

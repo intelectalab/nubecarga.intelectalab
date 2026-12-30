@@ -9,6 +9,7 @@ services:
       POSTGRES_PASSWORD: postgres_local
       CLAVE_DUENO: nubecarga_dueno_local
       CLAVE_APP: nubecarga_app_local
+      CLAVE_PLATAFORMA: nubecarga_plataforma_local
     ports:
       - "127.0.0.1:5434:5432"
     volumes:

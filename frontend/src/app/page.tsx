@@ -1,53 +1,36 @@
-import Image from "next/image";
-import { connection } from "next/server";
-import { Suspense } from "react";
-import { Etiqueta, Tarjeta } from "@/components/ui";
-import { leerEstado } from "@/lib/estado";
+import type { Metadata } from "next";
+import { Cabecera } from "@/modulos/sitio/Cabecera";
+import { Flotantes } from "@/modulos/sitio/Flotantes";
+import { enlaceDeWhatsApp, leerBlog, leerContenido } from "@/modulos/sitio/leerContenido";
+import { Pie } from "@/modulos/sitio/Pie";
+import { AvisoDelPlazo, Beneficios, Demostracion, Planes, Portada, Preguntas, Producto, PruebaSocial, UltimasEntradas, Valoraciones, Video } from "@/modulos/sitio/Secciones";
 
-// Pantalla provisional: comprueba que las piezas locales se hablan. La reemplaza la página pública (doc 25).
-const SERVICIOS = [
-  { clave: "api", nombre: "API", detalle: "Laravel" },
-  { clave: "base_de_datos", nombre: "Base de datos", detalle: "PostgreSQL" },
-  { clave: "redis", nombre: "Colas y caché", detalle: "Redis" },
-  { clave: "almacenamiento", nombre: "Archivos", detalle: "Compatible con S3" },
-] as const;
+const titulo = "NubeCarga | Sistema para empresas de transporte de carga en el Perú";
+const descripcion = "Flota, conductores, documentos y rutas en un solo sistema. Pida una demostración con una ruta suya.";
 
-async function Servicios() {
-  await connection();
-  const estado = await leerEstado();
+export const metadata: Metadata = { title: titulo, description: descripcion, openGraph: { title: titulo, description: descripcion, locale: "es_PE", type: "website" } };
 
-  return SERVICIOS.map(({ clave, nombre, detalle }) => (
-    <Fila key={clave} nombre={nombre} detalle={detalle}>
-      <Etiqueta tono={estado[clave] ? "ok" : "critico"}>{estado[clave] ? "Responde" : "No responde"}</Etiqueta>
-    </Fila>
-  ));
-}
-
-function Fila({ nombre, detalle, children }: { nombre: string; detalle: string; children: React.ReactNode }) {
+export default async function PaginaPublica() {
+  const [contenido, entradas] = await Promise.all([leerContenido(), leerBlog()]);
+  const whatsapp = enlaceDeWhatsApp(contenido);
   return (
-    <li className="flex items-center justify-between gap-4 px-5 py-3.5">
-      <span>
-        <span className="block font-medium">{nombre}</span>
-        <span className="block text-sm text-gris">{detalle}</span>
-      </span>
-      {children}
-    </li>
-  );
-}
-
-export default function Inicio() {
-  return (
-    <main className="mx-auto max-w-xl px-4 py-12">
-      <Image src="/logo.png" alt="NubeCarga" width={900} height={300} className="h-auto w-44" priority />
-      <h1 className="mt-8 text-2xl font-bold text-azul">Entorno de desarrollo</h1>
-      <p className="mt-1 text-gris">Estado de los servicios en esta computadora.</p>
-      <Tarjeta className="mt-6">
-        <ul className="divide-y divide-linea">
-          <Suspense fallback={<li className="px-5 py-3.5 text-gris">Revisando los servicios…</li>}>
-            <Servicios />
-          </Suspense>
-        </ul>
-      </Tarjeta>
-    </main>
+    <>
+      <AvisoDelPlazo />
+      <Cabecera />
+      <main>
+        <Portada />
+        <PruebaSocial />
+        <Video />
+        <Beneficios />
+        <Producto />
+        <Valoraciones />
+        <Planes planes={contenido?.planes} />
+        <Preguntas />
+        <UltimasEntradas entradas={entradas} />
+        <Demostracion contenido={contenido} />
+      </main>
+      <Pie contenido={contenido} whatsapp={whatsapp} />
+      <Flotantes whatsapp={whatsapp} />
+    </>
   );
 }

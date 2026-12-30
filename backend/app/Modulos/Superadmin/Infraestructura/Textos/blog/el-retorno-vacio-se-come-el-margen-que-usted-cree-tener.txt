@@ -1,0 +1,17 @@
+Una ruta corta parece buena porque el flete se cobra rápido. Pero si el camión vuelve vacío, usted pagó combustible, peajes, viáticos y desgaste por el doble de kilómetros de los que facturó.
+
+## La cuenta que casi nadie hace
+
+Tome una ruta cualquiera. Sume los kilómetros con carga y los kilómetros sin carga del último mes. Si el 50 % de sus kilómetros son retorno vacío, su costo real por kilómetro facturado es el doble del que tiene anotado.
+
+En rutas donde el flete de retorno es difícil de conseguir, ese porcentaje puede llegar al 60 o 70 %. Son rutas que se ven rentables en la factura y pierden plata en la liquidación.
+
+## Qué hacer con el dato
+
+- Medirlo por ruta, no en promedio. El promedio esconde la ruta que lo está hundiendo.
+
+- Diferenciar el precio de la ruta según haya o no retorno. Un flete de ida sin retorno no puede costar lo mismo que uno con carga de vuelta.
+
+- Buscar al cliente que mueve carga en el sentido contrario. Vale más que un descuento del proveedor de combustible.
+
+Lo importante no es el número en sí. Es poder mirar la lista de rutas ordenada por margen real y tener la conversación con el cliente antes de que el año termine.

@@ -1,0 +1,58 @@
+Estos términos regulan el uso de la página nubecarga.com y del sistema NubeCarga. Al contratar el servicio, la empresa cliente firma además un contrato. Si el contrato y estos términos dicen cosas distintas, vale el contrato.
+
+## 1. Quiénes somos
+
+NubeCarga es un producto de {razon_social}, con RUC {ruc} y domicilio en {direccion}. Para cualquier consulta, escríbanos a {correo}.
+
+## 2. Qué es NubeCarga
+
+NubeCarga es un sistema en internet para empresas peruanas de transporte de carga. Las funciones que aún están en construcción aparecen en la página con el aviso «Próximamente». Ese aviso no es una promesa de fecha.
+
+## 3. Quién puede usar el sistema
+
+El acceso es por invitación. NubeCarga crea la empresa e invita a su administrador, y el administrador invita a su equipo y decide qué puede ver y hacer cada persona.
+
+- Cada persona usa su propio correo y su propia contraseña, y no los comparte.
+- La empresa cliente responde por lo que hagan las personas a las que dio acceso.
+- Si alguien deja la empresa, el administrador debe retirarle el acceso.
+
+## 4. Planes y pagos
+
+Las características de cada plan están en la página. El precio, la forma de pago y el costo de la implementación se acuerdan en la cotización y en el contrato. Un cambio de precio no afecta lo ya contratado durante el plazo acordado.
+
+## 5. Uso permitido
+
+No está permitido:
+
+- Usar el sistema para actividades contrarias a la ley.
+- Registrar información falsa o de otras personas sin tener derecho a hacerlo.
+- Intentar entrar a los datos de otra empresa, o probar la seguridad del sistema sin permiso escrito.
+- Copiar, revender o alquilar el sistema.
+
+## 6. Los datos son de la empresa cliente
+
+La información que la empresa registra es suya. NubeCarga la usa solo para prestar el servicio. Al terminar el contrato, la empresa puede pedir una copia completa de sus datos, sin costo. El plazo y el formato figuran en el contrato.
+
+## 7. Cálculos y obligaciones tributarias
+
+NubeCarga ayuda a calcular y a ordenar información, pero no reemplaza a un contador ni a un abogado. La empresa cliente debe revisar los datos que registra y es responsable de sus obligaciones ante SUNAT, el MTC, Sutran y otras entidades.
+
+## 8. Disponibilidad
+
+Trabajamos para que el sistema esté disponible, pero puede haber interrupciones por mantenimiento o por fallas propias o de terceros, como SUNAT o el servicio de internet. Los compromisos de disponibilidad y de atención, si los hay, figuran en el contrato.
+
+## 9. Suspensión del acceso
+
+Podemos suspender el acceso de una empresa si incumple estos términos o el contrato, o si hay un riesgo de seguridad. Mientras dure la suspensión, sus datos se conservan.
+
+## 10. Propiedad del sistema
+
+El sistema, su diseño y la marca NubeCarga pertenecen a sus titulares. Contratar el servicio da derecho a usarlo, no a adquirirlo.
+
+## 11. Cambios en estos términos
+
+Si cambiamos estos términos, publicaremos la versión nueva en esta página con su fecha. Los cambios importantes se avisarán a las empresas clientes por correo.
+
+## 12. Ley aplicable
+
+Estos términos se rigen por las leyes del Perú. Las controversias se resuelven ante [COMPLETAR: jueces de qué ciudad, o arbitraje]. Nada de lo anterior limita los derechos que la ley reconoce a los consumidores.

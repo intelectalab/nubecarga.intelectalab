@@ -17,7 +17,7 @@ abstract class CasoConBase extends TestCase
         parent::setUp();
 
         // Seguro: esto borra y rehace la base. Nunca en otra que no sea la de pruebas.
-        foreach (['pgsql', 'pgsql_dueno'] as $nombre) {
+        foreach (['pgsql', 'pgsql_dueno', 'pgsql_plataforma'] as $nombre) {
             $base = DB::connection($nombre)->selectOne('SELECT current_database() AS base')->base;
             if ($base !== 'nubecarga_prueba') {
                 throw new RuntimeException("Las pruebas solo corren en nubecarga_prueba y «{$nombre}» apunta a «{$base}». No se borró nada.");
@@ -36,6 +36,7 @@ abstract class CasoConBase extends TestCase
     {
         DB::disconnect('pgsql');
         DB::disconnect('pgsql_dueno');
+        DB::disconnect('pgsql_plataforma');
         parent::tearDown();
     }
 }

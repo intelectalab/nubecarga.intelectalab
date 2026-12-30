@@ -65,6 +65,24 @@ En producción:
 - `PROXIES_DE_CONFIANZA` con la dirección del servidor web, que debe **reemplazar** `X-Forwarded-For`. Sin esto, todas las personas aparecen con la misma IP; mal puesto, cualquiera podría inventar la suya.
 - `WEB_URL` con la dirección real: es la que va en los correos.
 
+## Superadmin
+
+Consola del equipo de NubeCarga en http://localhost:3030/superadmin: empresas, solicitudes de demostración, planes, documentos legales, datos del negocio, blog, libro de reclamaciones y auditoría propia. La página pública lee de ahí los planes, los textos legales, los artículos, el WhatsApp y los datos de contacto, y se actualiza en uno o dos minutos. No tiene registro ni recuperación por la web. La cuenta se crea en el servidor:
+
+```bash
+cd backend && php artisan superadmin:crear "Nombre de la persona" correo@ejemplo.test
+```
+
+Muestra un enlace de un solo uso, válido una hora, para crear la contraseña y el segundo factor. Si la persona pierde el celular o la contraseña, se repite el mismo comando: anula lo anterior y cierra sus sesiones.
+
+Entra a la base como `nubecarga_plataforma`, que no puede leer viajes, tarifas, clientes, placas ni contraseñas, ni borrar nada. Las instalaciones nuevas lo crean solas. **En una base que ya existía**, antes de migrar, créelo una vez con una clave propia:
+
+```bash
+docker compose exec postgres psql -U postgres -c "CREATE ROLE nubecarga_plataforma LOGIN PASSWORD 'cambie-esta-clave' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS" -c "GRANT CONNECT ON DATABASE nubecarga, nubecarga_prueba TO nubecarga_plataforma"
+```
+
+y ponga la misma clave en `DB_PLATAFORMA_PASSWORD` de `backend/.env`. En producción conviene, además, limitar `/superadmin` y `/api/v1/superadmin` a las direcciones de internet del equipo.
+
 ## Un módulo del backend
 
 ```

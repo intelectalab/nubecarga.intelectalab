@@ -6,13 +6,12 @@ use App\Compartido\Auditoria\Auditoria;
 use App\Compartido\Http\ErrorDeNegocio;
 use App\Compartido\Tenencia\ContextoTenant;
 use App\Modulos\Acceso\Infraestructura\BuscadorDeTenant;
+use App\Modulos\Acceso\Infraestructura\ClaveSenuelo;
 use App\Modulos\Acceso\Infraestructura\ControlDeIntentos;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Support\Timebox;
 
 use function Illuminate\Support\defer;
@@ -56,14 +55,16 @@ final class Ingresar
         $usuario = $tenant === null ? null : Usuario::with('tenant', 'rol')->where('email', $correo)->first();
 
         // Siempre se revisa una contraseña, exista o no el correo: así la demora no lo revela.
-        $correcta = Hash::check($clave, $usuario?->password_hash ?? $this->huellaSenuelo());
+        $correcta = Hash::check($clave, $usuario?->password_hash ?? ClaveSenuelo::huella());
         if (! $correcta || $usuario?->password_hash === null) {
             $this->rechazar($correo, $usuario, $request);
         }
 
         $this->intentos->limpiar($correo, $ip);
         if (! $usuario->puedeIngresar()) {
-            throw new ErrorDeNegocio('ACCESO_SUSPENDIDO', 'Su acceso está suspendido. Comuníquese con el administrador de su empresa.', 403);
+            throw new ErrorDeNegocio('ACCESO_SUSPENDIDO', $usuario->tenant?->estado === 'SUSPENDIDO'
+                ? 'El acceso de su empresa está suspendido. Comuníquese con NubeCarga.'
+                : 'Su acceso está suspendido. Comuníquese con el administrador de su empresa.', 403);
         }
 
         return DB::transaction(function () use ($usuario, $clave, $request): CodigosDeSesion|IngresoPendiente {
@@ -124,10 +125,5 @@ final class Ingresar
             429,
             cabeceras: ['Retry-After' => $segundos],
         );
-    }
-
-    private function huellaSenuelo(): string
-    {
-        return Cache::rememberForever('ingreso:senuelo:'.md5(serialize(config('hashing'))), fn () => Hash::make(Str::random(40)));
     }
 }

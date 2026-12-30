@@ -1,0 +1,35 @@
+La detracción del servicio de transporte de bienes por vía terrestre tiene su propio régimen, distinto del Anexo 3 que usa el resto de servicios. Esa es la primera fuente de error: aplicarle la lógica de "12 % sobre operaciones mayores a S/ 700" cuando lo que corresponde es otra cosa.
+
+## La regla completa
+
+La tasa es 4 %. Pero no siempre sobre el importe de la factura. Donde existen valores referenciales, según el D.S. N.º 020-2021-MTC, el depósito se calcula sobre el **mayor** entre el importe de la operación y el valor referencial.
+
+Y el valor referencial tiene dos trampas que casi nadie aplica bien:
+
+## Trampa 1: el piso del 70 %
+
+El valor referencial se calcula multiplicando el valor por tonelada métrica de la ruta por la carga efectiva. Pero ese cálculo **no puede ser inferior al 70 % de la capacidad de carga útil nominal del vehículo**.
+
+Traducido: si su tracto tiene 30 toneladas de carga útil y usted llevó 18, el cálculo no usa 18. Usa 21, que es el 70 % de 30. Esa diferencia de 3 toneladas cambia el valor referencial y puede cambiar cuál de las dos cifras manda.
+
+## Trampa 2: el factor 1.4
+
+Cuando la ruta supera los 200 kilómetros virtuales en ciertos supuestos (contenedores llenos en un sentido y vacíos en el otro, cargas peligrosas o cargas líquidas en cisterna), al valor referencial se le aplica un factor de 1.4.
+
+Note que son **kilómetros virtuales**, un valor normativo asignado a la ruta, no la distancia que marca el odómetro.
+
+## Cuándo no aplica el valor referencial
+
+Hay dos casos en que se usa directamente el importe de la operación: cuando no existen valores referenciales para esa ruta, y cuando los bienes transportados en un mismo vehículo corresponden a dos o más usuarios.
+
+## El umbral
+
+Aplica cuando el importe de la operación o el valor referencial supera los S/ 400,00. Por debajo de eso, no hay detracción.
+
+## Y si subcontrata
+
+Si usted subcontrata total o parcialmente el servicio, esa operación también queda sujeta al sistema, igual que las subcontrataciones sucesivas. Es el punto que más inconsistencias genera, porque SUNAT cruza la información de ambas partes.
+
+> Guarde siempre las tres cifras: importe de la operación, valor referencial calculado y base aplicada. Si solo guarda el resultado, no va a poder explicar el cálculo cuando se lo pidan.
+
+Fuente de las reglas: SUNAT, "En el transporte de bienes por vía terrestre".

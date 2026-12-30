@@ -4,17 +4,17 @@ namespace App\Modulos\Acceso\Aplicacion;
 
 use App\Compartido\Auditoria\Auditoria;
 use App\Compartido\Tenencia\ContextoTenant;
+use App\Modulos\Acceso\Infraestructura\EnviarInvitacion;
 use App\Modulos\Acceso\Infraestructura\Modelos\Rol;
 use App\Modulos\Acceso\Infraestructura\Modelos\Tenant;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use Illuminate\Support\Facades\DB;
 
-/** Da de alta una empresa con su administrador y le envía la invitación. Solo por comando interno. */
+/** Da de alta una empresa con su administrador y le envía la invitación. Lo usan el superadmin y el comando interno. */
 final class CrearEmpresa
 {
     public function __construct(
         private readonly ContextoTenant $contexto,
-        private readonly Enlaces $enlaces,
         private readonly Auditoria $auditoria,
     ) {}
 
@@ -37,7 +37,8 @@ final class CrearEmpresa
 
             return $usuario;
         });
-        $this->enlaces->enviar($usuario, 'INVITACION');
+        // En cola: si el correo falla se reintenta, y la empresa ya quedó creada.
+        EnviarInvitacion::dispatch($usuario->tenant_id, $usuario->id);
 
         return $usuario;
     }

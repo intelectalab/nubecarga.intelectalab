@@ -5,6 +5,7 @@ import { Aviso, Boton, Campo, Dialogo } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { AvisoDeError } from "../AvisoDeError";
 import { CampoDeCodigo } from "../CampoDeCodigo";
+import { LlaveParaLaApp } from "../LlaveParaLaApp";
 
 export type Tramite = "activar" | "respaldos" | "desactivar";
 
@@ -84,18 +85,7 @@ export function VentanaDeSegundoFactor({ tramite, alCerrar, alTerminar }: { tram
             <Campo autoFocus etiqueta="Su contraseña" type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} />
           </>
         )}
-        {llave && (
-          <>
-            <p className="leading-relaxed">Abra su app autenticadora, elija agregar una cuenta y escanee este código.</p>
-            {/* eslint-disable-next-line @next/next/no-img-element -- es una imagen secreta que llega dentro de la respuesta, no un archivo */}
-            <img src={llave.imagen} alt="Código QR para su app autenticadora" width={220} height={220} className="mx-auto rounded border border-linea" />
-            <details className="text-sm">
-              <summary className="min-h-10 cursor-pointer py-2 font-medium text-azul">No puedo escanearlo</summary>
-              <p className="text-gris">Escriba esta clave en su app, en la opción de ingresar una clave:</p>
-              <p className="mt-1 font-semibold tracking-wide break-all select-all">{llave.secreto.match(/.{1,4}/g)?.join(" ")}</p>
-            </details>
-          </>
-        )}
+        {llave && <LlaveParaLaApp {...llave} />}
         {tramite === "desactivar" && <p className="leading-relaxed">Entrará solo con su contraseña: si alguien la descubre, podrá usar su cuenta. Para confirmarlo, escriba un código.</p>}
         {tramite === "respaldos" && <p className="leading-relaxed">Los códigos anteriores dejarán de servir. Para confirmarlo, escriba un código.</p>}
         {!pideClave && <CampoDeCodigo valor={codigo} alCambiar={setCodigo} soloApp={tramite === "activar"} />}

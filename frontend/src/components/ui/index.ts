@@ -1,4 +1,5 @@
 // Componentes compartidos por todas las pantallas. Si falta uno, se agrega aquí.
+export { AreaDeTexto } from "./AreaDeTexto";
 export { Aviso } from "./Aviso";
 export { AvisosFlotantes } from "./AvisosFlotantes";
 export { Boton, EnlaceBoton } from "./Boton";

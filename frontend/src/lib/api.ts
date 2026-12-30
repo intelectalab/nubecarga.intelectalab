@@ -70,12 +70,13 @@ export const pedirSinSesion = enviar;
 export const SESION_TERMINADA = "nubecarga:sesion-terminada";
 
 /** Si venció el acceso corto, renueva la sesión y repite una vez. Si ya no hay sesión, avisa al marco para volver al ingreso. */
-async function conSesion<R>(accion: () => Promise<R>): Promise<R> {
+async function conSesion<R>(ruta: string, accion: () => Promise<R>): Promise<R> {
   try {
     try {
       return await accion();
     } catch (error) {
-      if (!(error instanceof ErrorDeApi && error.codigo === "SESION_REQUERIDA")) throw error;
+      // La del superadmin es otra y no se renueva: al vencer, se ingresa de nuevo.
+      if (!(error instanceof ErrorDeApi && error.codigo === "SESION_REQUERIDA") || ruta.startsWith("/superadmin/")) throw error;
       await renovarSesion();
       return await accion();
     }
@@ -87,17 +88,17 @@ async function conSesion<R>(accion: () => Promise<R>): Promise<R> {
 
 /** Para pantallas con sesión. */
 export function pedir<T>(ruta: string, opciones: Opciones = {}): Promise<T> {
-  return conSesion(() => enviar<T>(ruta, opciones));
+  return conSesion(ruta, () => enviar<T>(ruta, opciones));
 }
 
 /** Una página de una lista, con su total. */
 export function pedirLista<T>(ruta: string): Promise<{ data: T[]; meta: Meta }> {
-  return conSesion(() => enviarCompleto<T[]>(ruta, {}));
+  return conSesion(ruta, () => enviarCompleto<T[]>(ruta, {}));
 }
 
 /** Guarda en el equipo un archivo generado por la API. */
 export async function descargar(ruta: string): Promise<void> {
-  const respuesta = await conSesion(() => llamar(ruta, {}));
+  const respuesta = await conSesion(ruta, () => llamar(ruta, {}));
   const nombre = /filename="?([^";]+)/.exec(respuesta.headers.get("Content-Disposition") ?? "")?.[1] ?? "nubecarga.xlsx";
   const direccion = URL.createObjectURL(await respuesta.blob());
   const enlace = Object.assign(document.createElement("a"), { href: direccion, download: nombre });
