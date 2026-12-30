@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { Building2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
-import { Aviso, Boton, Confirmacion, Dialogo, Etiqueta, TarjetaDeDatos } from "@/components/ui";
+import { Aviso, Boton, Confirmacion, Dialogo, EncabezadoDeFicha, Etiqueta, TarjetaDeDatos, TarjetaPendiente } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
@@ -56,36 +57,31 @@ function Contenido({ id }: { id: string }) {
       {!cliente && !falla && <p role="status" className="text-gris">Cargando…</p>}
       {cliente && (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="text-2xl font-extrabold tracking-tight wrap-break-word text-azul">{cliente.razon_social}</h2>
-              <p className="mt-1 flex flex-wrap items-center gap-3">
-                <span className="tabular-nums">{cliente.tipo_documento} {cliente.numero_documento}</span>
-                <Etiqueta tono={ESTADOS[cliente.estado].tono}>{ESTADOS[cliente.estado].nombre}</Etiqueta>
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
+          <EncabezadoDeFicha
+            icono={Building2}
+            nombre={cliente.razon_social}
+            detalle={`${cliente.tipo_documento} ${cliente.numero_documento}`}
+            estado={<Etiqueta tono={ESTADOS[cliente.estado].tono}>{ESTADOS[cliente.estado].nombre}</Etiqueta>}
+            acciones={<>
               <Boton tono="linea" tamano="chico" onClick={() => abrir("estado")}>{activo ? "Desactivar" : "Activar"}</Boton>
               <Boton tamano="chico" onClick={() => abrir("editar")}>Editar</Boton>
-            </div>
-          </div>
+            </>}
+          />
 
-          <div className="grid items-start gap-5 xl:grid-cols-2">
-            <TarjetaDeDatos titulo="Datos del cliente" filas={[
+          <TarjetaDeDatos grupos={[
+            { titulo: "Datos del cliente", filas: [
               ["Dirección", cliente.direccion ?? vacio],
               ["Distrito", cliente.distrito ? `${cliente.distrito.distrito}, ${cliente.distrito.provincia}, ${cliente.distrito.departamento}` : vacio],
               ["Plazo de pago", plazo(cliente.condicion_pago_dias)],
               ["Registrado", fechaCompleta(cliente.registrado)],
-            ]} />
-            <TarjetaDeDatos titulo="Contacto" filas={[
+            ] },
+            { titulo: "Contacto", filas: [
               ["Persona", cliente.contacto_nombre ?? vacio],
               ["Teléfono", cliente.contacto_telefono ? <a className="text-azul hover:underline" href={`tel:${cliente.contacto_telefono.replace(/[^\d+]/g, "")}`}>{cliente.contacto_telefono}</a> : vacio],
               ["Correo", cliente.contacto_email ? <a className="text-azul hover:underline" href={`mailto:${cliente.contacto_email}`}>{cliente.contacto_email}</a> : vacio],
-            ]} />
-            <div className="xl:col-span-2">
-              <TarjetaDeDatos titulo="Movimiento" filas={pendientes.map((nombre) => [nombre, <Etiqueta key={nombre}>Aún no disponible</Etiqueta>])} nota="Se llenará cuando existan los viajes, la facturación y las cobranzas." />
-            </div>
-          </div>
+            ] },
+          ]} />
+          <TarjetaPendiente titulo="Movimiento" cifras={pendientes} cuando="se llenará con los viajes, la facturación y las cobranzas." />
 
           {ventana === "editar" && <PanelDeCliente cliente={cliente} alCerrar={() => setVentana(undefined)} alTerminar={terminar} />}
           {ventana === "estado" && <CambioDeEstado cliente={cliente} alCerrar={() => setVentana(undefined)} alTerminar={terminar} />}

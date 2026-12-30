@@ -3,6 +3,7 @@
 use App\Modulos\Maestros\Interfaz\ClienteController;
 use App\Modulos\Maestros\Interfaz\ConductorController;
 use App\Modulos\Maestros\Interfaz\RutaController;
+use App\Modulos\Maestros\Interfaz\TramoOficialController;
 use App\Modulos\Maestros\Interfaz\UbigeoController;
 use App\Modulos\Maestros\Interfaz\UnidadController;
 use Illuminate\Support\Facades\Route;
@@ -47,6 +48,7 @@ Route::middleware(['auth', 'throttle:api'])->group(function (): void {
         Route::get('/rutas/{id}', [RutaController::class, 'ver'])->whereUuid('id');
 
         Route::middleware('permiso:GESTIONAR_RUTAS')->group(function (): void {
+            Route::get('/tramos-oficiales', [TramoOficialController::class, 'listar']);
             Route::post('/rutas', [RutaController::class, 'crear']);
             Route::whereUuid('id')->group(function (): void {
                 Route::put('/rutas/{id}', [RutaController::class, 'editar']);

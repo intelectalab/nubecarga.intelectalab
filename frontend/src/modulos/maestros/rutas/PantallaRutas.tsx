@@ -9,7 +9,7 @@ import { avisar } from "@/lib/avisos";
 import { useLista } from "@/lib/useLista";
 import { lugares, useUbigeos } from "@/lib/useUbigeos";
 import { PanelDeRuta } from "./PanelDeRuta";
-import { ESTADOS, km, type Ruta } from "./tipos";
+import { ESTADOS, km, kmVirtuales, porCarretera, type Ruta } from "./tipos";
 
 const SIN_FILTROS = { origen: "", destino: "", estado: "" };
 
@@ -31,14 +31,14 @@ function Contenido() {
     filtrosIniciales: SIN_FILTROS,
     ordenInicial: { clave: "nombre", direccion: "asc" },
   });
-  const [resumen, setResumen] = useState<{ activas: number; inactivas: number }>();
+  const [resumen, setResumen] = useState<{ activas: number; inactivas: number; con_tramo: number }>();
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [vuelta, setVuelta] = useState(0);
   const [registrando, setRegistrando] = useState(false);
 
   useEffect(() => {
     let vigente = true;
-    pedir<{ activas: number; inactivas: number }>("/rutas/resumen")
+    pedir<{ activas: number; inactivas: number; con_tramo: number }>("/rutas/resumen")
       .then((r) => { if (vigente) { setResumen(r); setFalla(undefined); } })
       .catch((causa) => { if (vigente) setFalla(comoErrorDeApi(causa)); });
     return () => { vigente = false; };
@@ -50,7 +50,7 @@ function Contenido() {
     { clave: "origen", titulo: "Origen", ordenable: true, celda: (r) => lugar(r.origen) },
     { clave: "destino", titulo: "Destino", ordenable: true, celda: (r) => lugar(r.destino) },
     { clave: "km", titulo: "Km reales", ordenable: true, celda: (r) => <span className="whitespace-nowrap tabular-nums">{km(r.km_reales)}</span> },
-    { clave: "km_virtuales", titulo: "Km virtuales", celda: () => PENDIENTE },
+    { clave: "tramo", titulo: "Tramo oficial", ordenable: true, celda: (r) => r.tramo ? <span title={`Por ${porCarretera(r.tramo)}`}>{r.tramo.destino}<span className="block whitespace-nowrap text-gris tabular-nums">{kmVirtuales(r.tramo.km_virtual)} virtuales</span></span> : <span className="text-gris">Sin tramo</span> },
     { clave: "tarifas", titulo: "Tarifas", celda: () => PENDIENTE },
     { clave: "estado", titulo: "Estado", ordenable: true, celda: (r) => <Etiqueta tono={ESTADOS[r.estado].tono}>{ESTADOS[r.estado].nombre}</Etiqueta> },
     { clave: "acciones", titulo: "Acciones", acciones: true, celda: (r) => <EnlaceBoton tono="linea" tamano="chico" className="whitespace-nowrap" href={`/panel/rutas/${r.id}`} aria-label={`Ver la ficha de ${r.nombre}`}>Ver ficha</EnlaceBoton> },
@@ -62,7 +62,7 @@ function Contenido() {
       {falla && <Aviso tono="critico" titulo={falla.partes.titulo}>{falla.partes.detalle}</Aviso>}
       <dl className="grid grid-cols-2 gap-3 xl:grid-cols-3">
         <Indicador titulo="Rutas activas" valor={resumen?.activas ?? "…"} detalle={resumen ? `${resumen.inactivas} ${resumen.inactivas === 1 ? "inactiva" : "inactivas"}` : ""} />
-        <Indicador titulo="Con tramo oficial" valor="—" detalle="Aún no disponible" />
+        <Indicador titulo="Con tramo oficial" valor={resumen?.con_tramo ?? "…"} detalle="de las activas" />
         <Indicador titulo="Con tarifa vigente" valor="—" detalle="Aún no disponible" />
       </dl>
       <Listado
@@ -75,7 +75,7 @@ function Contenido() {
         exportacion="/rutas/exportacion"
         vacio={lista.hayFiltros ? "Ninguna ruta coincide con lo que busca. Pruebe con otro nombre o limpie los filtros." : `Todavía no hay rutas.${puede("GESTIONAR_RUTAS") ? " Registre la primera con su origen y su destino." : ""}`}
         acciones={puede("GESTIONAR_RUTAS") && <Boton tamano="chico" onClick={() => setRegistrando(true)}>Registrar ruta</Boton>}
-        nota="Los kilómetros reales son la distancia de carretera. Los virtuales los fija el MTC para la detracción y se verán al cargar su tabla."
+        nota="Los kilómetros reales son la distancia de carretera. Los virtuales los fija el MTC para la detracción."
         filtros={<>
           <Selector etiqueta="Origen" etiquetaOculta className="max-sm:w-full" value={lista.filtros.origen} onChange={(e) => lista.filtrar({ origen: e.target.value })}>
             <option value="">Cualquier origen</option>

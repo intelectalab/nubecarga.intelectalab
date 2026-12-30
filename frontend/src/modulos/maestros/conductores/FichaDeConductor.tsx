@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { CircleUserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
-import { Aviso, Boton, Confirmacion, Dialogo, Etiqueta, TarjetaDeDatos } from "@/components/ui";
+import { Aviso, Boton, Confirmacion, Dialogo, EncabezadoDeFicha, Etiqueta, TarjetaDeDatos, TarjetaPendiente } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
@@ -12,8 +13,6 @@ import { DocumentosAdjuntos } from "@/modulos/documentos/DocumentosAdjuntos";
 import { PanelDeConductor } from "./PanelDeConductor";
 import { situacion, type Conductor } from "./tipos";
 import { Vigencia } from "./Vigencia";
-
-const PENDIENTE = <Etiqueta>Aún no disponible</Etiqueta>;
 
 export function FichaDeConductor({ id }: { id: string }) {
   const { puede } = useSesion();
@@ -57,19 +56,16 @@ function Contenido({ id }: { id: string }) {
       {!conductor && !falla && <p role="status" className="text-gris">Cargando…</p>}
       {conductor && (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="text-2xl font-extrabold tracking-tight wrap-anywhere text-azul">{conductor.nombre}</h2>
-              <p className="mt-1 flex flex-wrap items-center gap-3">
-                <span>{conductor.tipo_documento === "DNI" ? "DNI" : "Carné de extranjería"} {conductor.numero_documento}</span>
-                <Etiqueta tono={situacion(conductor).tono}>{situacion(conductor).nombre}</Etiqueta>
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
+          <EncabezadoDeFicha
+            icono={CircleUserRound}
+            nombre={conductor.nombre}
+            detalle={`${conductor.tipo_documento === "DNI" ? "DNI" : "Carné de extranjería"} ${conductor.numero_documento}`}
+            estado={<Etiqueta tono={situacion(conductor).tono}>{situacion(conductor).nombre}</Etiqueta>}
+            acciones={<>
               <Boton tono="linea" tamano="chico" onClick={() => abrir("estado")}>{conductor.estado === "ACTIVO" ? "Desactivar" : "Activar"}</Boton>
               <Boton tamano="chico" onClick={() => abrir("editar")}>Editar</Boton>
-            </div>
-          </div>
+            </>}
+          />
 
           {conductor.estado === "ACTIVO" && conductor.problemas.length > 0 && (
             <Aviso tono="critico" titulo={`No puede salir a ruta: ${conductor.problemas.join(". ")}.`}>Suba o renueve lo que falta en «Documentos» y quedará habilitado en el momento. No admite excepción.</Aviso>
@@ -81,18 +77,16 @@ function Contenido({ id }: { id: string }) {
             nota="Sin licencia y SCTR vigentes, el conductor no está habilitado. El sistema impedirá asignarlo cuando existan los viajes."
           />
 
-          <div className="grid items-start gap-5 xl:grid-cols-2">
-            <TarjetaDeDatos titulo="Datos del conductor" filas={[
-              ["Nombres", conductor.nombres],
-              ["Apellidos", conductor.apellidos],
-              ["Teléfono", conductor.telefono ?? <span className="font-normal text-gris">Sin registrar</span>],
-              ["Categoría de licencia", conductor.licencia?.categoria ?? <span className="font-normal text-gris">Sin licencia</span>],
-              ["Licencia vence", <Vigencia key="l" de={conductor.licencia} />],
-              ["SCTR vence", <Vigencia key="s" de={conductor.sctr} />],
-              ["Registrado", fechaCompleta(conductor.registrado)],
-            ]} />
-            <TarjetaDeDatos titulo="Cumplimiento y movimiento" filas={["Unidades que puede manejar", "MATPEL (carga peligrosa)", "Examen médico", "Antecedentes", "Papeletas de 12 meses", "Órdenes y kilómetros del mes", "Bonos"].map((d) => [d, PENDIENTE])} nota="Se irá llenando con los viajes, las multas y el resto del legajo." />
-          </div>
+          <TarjetaDeDatos grupos={[{ titulo: "Datos del conductor", filas: [
+            ["Nombres", conductor.nombres],
+            ["Apellidos", conductor.apellidos],
+            ["Teléfono", conductor.telefono ?? <span className="font-normal text-gris">Sin registrar</span>],
+            ["Categoría de licencia", conductor.licencia?.categoria ?? <span className="font-normal text-gris">Sin licencia</span>],
+            ["Licencia vence", <Vigencia key="l" de={conductor.licencia} />],
+            ["SCTR vence", <Vigencia key="s" de={conductor.sctr} />],
+            ["Registrado", fechaCompleta(conductor.registrado)],
+          ] }]} />
+          <TarjetaPendiente titulo="Cumplimiento y movimiento" cifras={["Unidades que puede manejar", "MATPEL (carga peligrosa)", "Examen médico", "Antecedentes", "Papeletas de 12 meses", "Órdenes y kilómetros del mes", "Bonos"]} cuando="se irá llenando con los viajes, las multas y el resto del legajo." />
 
           {ventana === "editar" && <PanelDeConductor conductor={conductor} alCerrar={() => setVentana(undefined)} alTerminar={terminar} />}
           {ventana === "estado" && <CambioDeEstado conductor={conductor} alCerrar={() => setVentana(undefined)} alTerminar={terminar} />}

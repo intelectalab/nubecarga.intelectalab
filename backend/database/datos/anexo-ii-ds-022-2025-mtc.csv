@@ -1,0 +1,165 @@
+carretera,destino,km_virtual_parcial,km_virtual_acumulado,soles_por_tm
+Lima - Aguas Verdes,Ovalo de Chancay,82.64,82.64,69.14
+Lima - Aguas Verdes,Huaral,9.00,91.64,70.70
+Lima - Aguas Verdes,Huacho,56.35,147.99,80.45
+Lima - Aguas Verdes,Supe Pueblo,38.25,186.24,87.06
+Lima - Aguas Verdes,Supe Puerto,2.70,188.94,87.53
+Lima - Aguas Verdes,Barranca,5.35,194.29,88.45
+Lima - Aguas Verdes,Pativilca,7.20,201.49,89.69
+Lima - Aguas Verdes,Dvo. Paramonga,3.05,204.54,90.22
+Lima - Aguas Verdes,Paramonga,6.70,211.24,91.38
+Lima - Aguas Verdes,Dvo. Huaraz R14,2.10,206.64,90.58
+Lima - Aguas Verdes,Huarmey,84.70,291.34,105.23
+Lima - Aguas Verdes,Casma,80.85,372.19,119.21
+Lima - Aguas Verdes,Chimbote,56.15,428.34,128.91
+Lima - Aguas Verdes,Pte. Santa,13.50,441.84,131.25
+Lima - Aguas Verdes,Virú,69.05,510.89,144.39
+Lima - Aguas Verdes,Dvo. Pto. Salaverry,37.35,548.24,154.94
+Lima - Aguas Verdes,Trujillo,9.00,557.24,157.48
+Lima - Aguas Verdes,Chicama,32.70,589.94,166.72
+Lima - Aguas Verdes,Chocope,10.45,600.39,169.67
+Lima - Aguas Verdes,Paiján,11.00,611.39,172.78
+Lima - Aguas Verdes,San Pedro de Lloc,42.55,653.94,184.81
+Lima - Aguas Verdes,Pacasmayo,9.65,663.59,187.54
+Lima - Aguas Verdes,Dvo. Cajamarca Ruta 08,14.75,678.34,191.71
+Lima - Aguas Verdes,Cajamarca,196.77,875.11,247.31
+Lima - Aguas Verdes,Chepén,13.80,692.14,195.61
+Lima - Aguas Verdes,Dvo. Puerto Eten,59.75,751.89,212.50
+Lima - Aguas Verdes,Reque,1.50,753.39,212.92
+Lima - Aguas Verdes,Chiclayo,10.40,763.79,215.85
+Lima - Aguas Verdes,Lambayeque,11.85,775.64,219.21
+Lima - Aguas Verdes,Dvo. Bayovar (Ruta 04),103.70,879.34,248.51
+Lima - Aguas Verdes,Piura,93.95,973.29,275.07
+Lima - Aguas Verdes,Tambogrande (acceso por IIRSA),53.70,1026.99,290.24
+Lima - Aguas Verdes,Paita,58.65,1031.94,291.63
+Lima - Aguas Verdes,Sullana,37.55,1010.84,285.68
+Lima - Aguas Verdes,Dvo. Talara,73.00,1083.84,306.31
+Lima - Aguas Verdes,Tambogrande (acceso por Sullana),43.12,1053.96,297.86
+Lima - Aguas Verdes,El Partidor,23.38,1077.34,304.47
+Lima - Aguas Verdes,Las Lomas (acceso),9.55,1086.89,307.17
+Lima - Aguas Verdes,Suyo,37.39,1124.28,317.73
+Lima - Aguas Verdes,La Tina,16.41,1140.69,322.37
+Lima - Aguas Verdes,Talara,9.00,1092.84,308.85
+Lima - Aguas Verdes,Dvo. Lobitos,8.15,1091.99,308.61
+Lima - Aguas Verdes,Los Órganos,49.65,1141.64,322.64
+Lima - Aguas Verdes,Máncora,13.05,1154.69,326.33
+Lima - Aguas Verdes,Cancas,27.15,1181.84,334.01
+Lima - Aguas Verdes,Zorritos,45.70,1227.54,346.92
+Lima - Aguas Verdes,Tumbes,28.60,1256.14,354.99
+Lima - Aguas Verdes,Zarumilla,22.20,1278.34,361.28
+Lima - Aguas Verdes,Aguas Verdes,4.15,1282.49,362.45
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Dvo. Puquio (Ruta 26),445.01,445.01,131.79
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Puquio,435.32,880.33,248.79
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Challhuanca,261.31,1141.64,322.64
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Abancay,147.52,1289.16,364.33
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Curahuasi,101.78,1390.94,393.09
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Cusco,175.49,1566.43,442.69
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Quincemil,742.58,2309.01,652.55
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Inambari,118.74,2427.75,686.11
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Pto. Maldonado,399.47,2827.22,799.01
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Alerta,247.25,3074.47,868.88
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Iberia,133.30,3207.77,906.56
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Iñapari,144.05,3351.82,947.26
+Lima - Nazca - Abancay - Cusco - Puerto Maldonado,Río Acre (Frontera Perú Brasil),0.00,3351.82,947.26
+Lima - Tacna - La Concordia,Cañete,144.30,144.30,79.81
+Lima - Tacna - La Concordia,Chincha Alta,53.70,198.00,89.09
+Lima - Tacna - La Concordia,San Clemente,30.00,228.00,94.27
+Lima - Tacna - La Concordia,Dvo. Pisco (Ruta 24),4.50,232.50,95.05
+Lima - Tacna - La Concordia,Pisco,38.45,270.95,101.70
+Lima - Tacna - La Concordia,Ica,32.26,303.21,107.28
+Lima - Tacna - La Concordia,Palpa,92.10,395.31,123.20
+Lima - Tacna - La Concordia,Nazca,48.20,443.51,131.54
+Lima - Tacna - La Concordia,Ocoña,333.42,776.93,219.57
+Lima - Tacna - La Concordia,Camaná,62.19,839.12,237.14
+Lima - Tacna - La Concordia,Repartición (Ruta 30A),159.43,998.55,282.21
+Lima - Tacna - La Concordia,Arequipa,50.41,1048.96,296.45
+Lima - Tacna - La Concordia,Dvo. a Mollendo Matarani (Ruta 30),17.83,1016.38,287.25
+Lima - Tacna - La Concordia,Pto. Matarani,57.93,1074.31,303.61
+Lima - Tacna - La Concordia,Moquegua,193.34,1209.72,341.88
+Lima - Tacna - La Concordia,Ilo,102.44,1305.57,368.97
+Lima - Tacna - La Concordia,Tacna,352.70,1369.08,386.92
+Lima - Tacna - La Concordia,La Concordia,35.95,1405.03,397.08
+Lima - La Oroya - Tarma - La Merced,Matucana,83.96,83.96,69.37
+Lima - La Oroya - Tarma - La Merced,San Mateo,26.04,110.00,73.88
+Lima - La Oroya - Tarma - La Merced,Morococha,63.00,173.00,84.77
+Lima - La Oroya - Tarma - La Merced,La Oroya,47.88,220.88,93.04
+Lima - La Oroya - Tarma - La Merced,Tarma,78.06,298.94,106.54
+Lima - La Oroya - Tarma - La Merced,San Ramón,70.45,369.39,118.72
+Lima - La Oroya - Tarma - La Merced,La Merced,10.37,379.76,120.52
+Lima - La Oroya - Tarma - La Merced,Pte. Chanchamayo Emp. R05S,12.18,391.94,122.62
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,La Oroya,220.88,220.88,93.04
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Concepción,145.14,366.02,118.14
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,San Jerónimo,7.74,373.76,119.48
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Tambo,17.81,391.57,122.55
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Huancayo,3.75,395.32,123.20
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Izcuchaca,95.96,491.28,139.80
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Huanta,313.85,805.13,227.54
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Ayacucho,68.04,873.17,246.77
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Andahuaylas,729.68,1602.85,452.98
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Abancay,366.94,1969.79,556.68
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Curahuasi,101.78,2071.57,585.45
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Cusco,166.42,2237.99,632.48
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Urcos,64.44,2302.43,650.69
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Sicuani (Dvo. Ruta 28 Tintaya),129.78,2432.21,687.38
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Juliaca,288.55,2720.76,768.92
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Puno,123.59,2844.35,803.85
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Desaguadero,412.27,3256.62,920.36
+Lima - La Oroya - Huancayo - Ayacucho - Abancay - Cusco - Puno - Desaguadero,Límite internacional Perú-Bolivia,0.67,3257.29,920.55
+Lima - La Oroya - Cerro de Pasco - Huánuco - Tingo María - Pucallpa,La Oroya,220.88,220.88,93.04
+Lima - La Oroya - Cerro de Pasco - Huánuco - Tingo María - Pucallpa,Junín,78.12,299.00,106.56
+Lima - La Oroya - Cerro de Pasco - Huánuco - Tingo María - Pucallpa,Carhuamayo,42.00,341.00,113.81
+Lima - La Oroya - Cerro de Pasco - Huánuco - Tingo María - Pucallpa,Chasquitambo,12.32,353.32,115.95
+Lima - La Oroya - Cerro de Pasco - Huánuco - Tingo María - Pucallpa,Cerro de Pasco,47.24,400.56,124.11
+Lima - La Oroya - Cerro de Pasco - Huánuco - Tingo María - Pucallpa,Ambo,116.98,517.54,146.26
+Lima - La Oroya - Cerro de Pasco - Huánuco - Tingo María - Pucallpa,Huánuco,28.68,546.22,154.37
+Lima - La Oroya - Cerro de Pasco - Huánuco - Tingo María - Pucallpa,Tingo María,135.97,682.19,192.80
+Lima - La Oroya - Cerro de Pasco - Huánuco - Tingo María - Pucallpa,San Alejandro,219.16,901.35,254.73
+Lima - La Oroya - Cerro de Pasco - Huánuco - Tingo María - Pucallpa,Pucallpa,139.97,1041.32,294.29
+Lima - Pativilca - Conococha - Huaraz - Cabana,Conococha,351.83,351.83,115.69
+Lima - Pativilca - Conococha - Huaraz - Cabana,Catac,119.00,470.83,136.26
+Lima - Pativilca - Conococha - Huaraz - Cabana,Recuay,18.76,489.59,139.50
+Lima - Pativilca - Conococha - Huaraz - Cabana,Huaraz,39.76,529.35,149.60
+Lima - Pativilca - Conococha - Huaraz - Cabana,Carhuaz,44.80,574.15,162.27
+Lima - Pativilca - Conococha - Huaraz - Cabana,Yungay,29.30,603.45,170.54
+Lima - Pativilca - Conococha - Huaraz - Cabana,Caraz,15.84,619.29,175.01
+Lima - Pativilca - Conococha - Huaraz - Cabana,Huallanca,80.22,699.51,197.68
+Lima - Pativilca - Conococha - Huaraz - Cabana,Yungaypampa,17.64,717.15,202.68
+Lima - Pativilca - Conococha - Huaraz - Cabana,Corongo,225.27,942.42,266.34
+Lima - Pativilca - Conococha - Huaraz - Cabana,Cabana,249.60,1192.02,336.87
+Lima - Pacasmayo - Cajamarca - Chachapoyas - Tarapoto - Yurimaguas,Cajamarca,875.11,875.11,247.31
+Lima - Pacasmayo - Cajamarca - Chachapoyas - Tarapoto - Yurimaguas,Yanacocha,140.00,1015.11,286.89
+Lima - Pacasmayo - Cajamarca - Chachapoyas - Tarapoto - Yurimaguas,Celendín,304.89,1180.00,333.48
+Lima - Pacasmayo - Cajamarca - Chachapoyas - Tarapoto - Yurimaguas,Leymebamba,345.61,1525.61,431.16
+Lima - Pacasmayo - Cajamarca - Chachapoyas - Tarapoto - Yurimaguas,Chachapoyas,190.85,1716.46,485.09
+Lima - Pacasmayo - Cajamarca - Chachapoyas - Tarapoto - Yurimaguas,Rodriguez de Mendoza,134.58,1851.05,523.12
+Lima - Pacasmayo - Cajamarca - Chachapoyas - Tarapoto - Yurimaguas,Soritor,135.41,1986.45,561.40
+Lima - Pacasmayo - Cajamarca - Chachapoyas - Tarapoto - Yurimaguas,Moyobamba,29.36,2015.81,569.69
+Lima - Pacasmayo - Cajamarca - Chachapoyas - Tarapoto - Yurimaguas,Tarapoto,110.95,2126.76,601.05
+Lima - Pacasmayo - Cajamarca - Chachapoyas - Tarapoto - Yurimaguas,Yurimaguas,206.12,2332.88,659.29
+Lima - Pisco - Huaytará - Ayacucho - Abancay - Cusco,Huaytará,348.89,348.89,115.18
+Lima - Pisco - Huaytará - Ayacucho - Abancay - Cusco,Ayacucho,300.50,649.39,183.53
+Lima - Pisco - Huaytará - Ayacucho - Abancay - Cusco,Andahuaylas,729.68,1379.07,389.74
+Lima - Pisco - Huaytará - Ayacucho - Abancay - Cusco,Abancay,366.94,1746.01,493.44
+Lima - Pisco - Huaytará - Ayacucho - Abancay - Cusco,Curahuasi,101.78,1847.79,522.21
+Lima - Pisco - Huaytará - Ayacucho - Abancay - Cusco,Izcuchaca,129.79,1977.58,558.89
+Lima - Pisco - Huaytará - Ayacucho - Abancay - Cusco,Cusco,36.64,2014.22,569.24
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,Lambayeque,775.64,775.64,219.21
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,El Tambo,353.05,1128.69,318.98
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,Pucará,49.70,1178.39,333.03
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,Chamaya,64.02,1242.41,351.12
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,El Reposo,25.70,1268.11,358.38
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,El Valor,3.46,1271.57,359.36
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,El Milagro,21.31,1292.88,365.38
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,Mesones Muro,247.38,1540.26,435.29
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,Santa María de Nieva,178.45,1718.71,485.73
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,Bagua Grande,24.48,1743.19,492.65
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,Pedro Ruíz Gallo,64.55,1807.74,510.89
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,Rioja,174.48,1982.22,560.20
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,Tarapoto,133.65,2115.87,597.97
+Lima - Lambayeque - Olmos - Chamaya - El Reposo - Santa María de Nieva + Rioja - Tarapoto - Yurimaguas,Yurimaguas,206.90,2322.77,656.44
+Lima - Arequipa - Juliaca - Puno,Arequipa,1048.96,1048.96,296.45
+Lima - Arequipa - Juliaca - Puno,Dvo. Imata,180.04,1229.00,347.33
+Lima - Arequipa - Juliaca - Puno,Santa Lucía,126.00,1355.00,382.94
+Lima - Arequipa - Juliaca - Puno,Emp. RO3S Juliaca,86.94,1441.94,407.51
+Lima - Arequipa - Juliaca - Puno,Juliaca,1.27,1443.21,407.87
+Lima - Arequipa - Juliaca - Puno,Puno,123.59,1566.80,442.79

@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Route } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSesion } from "@/components/marco/sesion";
-import { Aviso, Boton, Confirmacion, Dialogo, Etiqueta, TarjetaDeDatos } from "@/components/ui";
+import { Aviso, Boton, Confirmacion, Dialogo, EncabezadoDeFicha, Etiqueta, TarjetaDeDatos, TarjetaPendiente } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
-import { fechaCompleta } from "@/lib/fechas";
+import { fechaCompleta, fechaCorta } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
 import { PanelDeRuta } from "./PanelDeRuta";
-import { ESTADOS, km, type Ruta } from "./tipos";
+import { ESTADOS, km, kmVirtuales, porCarretera, soles, type Ruta } from "./tipos";
 
 const PENDIENTE = <Etiqueta>Aún no disponible</Etiqueta>;
 const lugar = (l: Ruta["origen"]) => `${l.distrito}, ${l.provincia}, ${l.departamento}`;
@@ -57,30 +58,36 @@ function Contenido({ id }: { id: string }) {
       {!ruta && !falla && <p role="status" className="text-gris">Cargando…</p>}
       {ruta && (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="text-2xl font-extrabold tracking-tight wrap-anywhere text-azul">{ruta.nombre}</h2>
-              <p className="mt-1 flex flex-wrap items-center gap-3">
-                <span>{ruta.origen.distrito} → {ruta.destino.distrito}</span>
-                <Etiqueta tono={ESTADOS[ruta.estado].tono}>{ESTADOS[ruta.estado].nombre}</Etiqueta>
-              </p>
-            </div>
-            {puede("GESTIONAR_RUTAS") && <div className="flex flex-wrap gap-2">
+          <EncabezadoDeFicha
+            icono={Route}
+            nombre={ruta.nombre}
+            detalle={`${ruta.origen.distrito} → ${ruta.destino.distrito}`}
+            estado={<Etiqueta tono={ESTADOS[ruta.estado].tono}>{ESTADOS[ruta.estado].nombre}</Etiqueta>}
+            acciones={puede("GESTIONAR_RUTAS") && <>
               <Boton tono="linea" tamano="chico" onClick={() => abrir("estado")}>{ruta.estado === "ACTIVO" ? "Desactivar" : "Activar"}</Boton>
               <Boton tamano="chico" onClick={() => abrir("editar")}>Editar</Boton>
-            </div>}
-          </div>
+            </>}
+          />
 
-          <div className="grid items-start gap-5 xl:grid-cols-2">
-            <TarjetaDeDatos titulo="Datos de la ruta" filas={[
+          <TarjetaDeDatos grupos={[
+            { titulo: "Datos de la ruta", filas: [
               ["Origen", lugar(ruta.origen)],
               ["Destino", lugar(ruta.destino)],
               ["Kilómetros reales", km(ruta.km_reales)],
               ["Registrada", fechaCompleta(ruta.registrado)],
-            ]} nota="Los kilómetros reales sirven para costos y tarifas. No se usan para la detracción." />
-            <TarjetaDeDatos titulo="Tabla oficial del MTC" filas={["Tramo oficial", "Kilómetros virtuales", "Valor por tonelada", "Corredor"].map((d) => [d, PENDIENTE])} nota="Se verá al cargar la tabla vigente. Los kilómetros virtuales los fija la norma y no son la distancia real." />
-            <TarjetaDeDatos titulo="Tarifas y movimiento" filas={["Tarifas vigentes", "Viajes del mes", ...(puede("VER_MARGENES") ? ["Margen"] : [])].map((d) => [d, PENDIENTE])} nota="Se irá llenando con las tarifas y los viajes." />
-          </div>
+            ], nota: "Los kilómetros reales sirven para costos y tarifas. No se usan para la detracción." },
+            { titulo: "Tabla oficial del MTC", filas: [
+              ...(ruta.tramo ? [
+                ["Tramo oficial", `Lima a ${ruta.tramo.destino}`],
+                ["Por la carretera", porCarretera(ruta.tramo)],
+                ["Kilómetros virtuales", kmVirtuales(ruta.tramo.km_virtual)],
+                ["Valor por tonelada", soles(ruta.tramo.valor_tm)],
+                ["Norma", `${ruta.tramo.norma}, desde el ${fechaCorta(ruta.tramo.desde)}`],
+              ] satisfies [string, string][] : [["Tramo oficial", <span key="tramo" className="font-normal text-gris">{ruta.tramo_retirado ? `El tramo a ${ruta.tramo_retirado} ya no está en la tabla vigente` : "Sin elegir"}</span>]] satisfies [string, ReactNode][]),
+              ["Corredor", PENDIENTE],
+            ], nota: "Los kilómetros virtuales los fija la norma y no son la distancia real. Servirán para la detracción." },
+          ]} />
+          <TarjetaPendiente titulo="Tarifas y movimiento" cifras={["Tarifas vigentes", "Viajes del mes", ...(puede("VER_MARGENES") ? ["Margen"] : [])]} cuando="se irá llenando con las tarifas y los viajes." />
 
           {ventana === "editar" && <PanelDeRuta ruta={ruta} alCerrar={() => setVentana(undefined)} alTerminar={terminar} />}
           {ventana === "estado" && <CambioDeEstado ruta={ruta} alCerrar={() => setVentana(undefined)} alTerminar={terminar} />}

@@ -55,7 +55,7 @@ class RutasTest extends CasoConBase
         $id = $this->como($otro)->ruta();
         $this->como($this->admin);
         $this->pedir('GET', '/rutas')->assertJsonPath('meta.total', 0);
-        $this->pedir('GET', '/rutas/resumen')->assertJsonPath('data', ['activas' => 0, 'inactivas' => 0]);
+        $this->pedir('GET', '/rutas/resumen')->assertJsonPath('data', ['activas' => 0, 'inactivas' => 0, 'con_tramo' => 0]);
         foreach ([['GET', ''], ['PUT', ''], ['POST', '/desactivacion'], ['DELETE', '/desactivacion']] as [$m, $resto]) {
             $this->pedir($m, "/rutas/{$id}{$resto}", $this->datos())->assertNotFound();
         }
@@ -119,7 +119,8 @@ class RutasTest extends CasoConBase
     {
         $this->como($this->admin);
         $this->ruta();
-        $this->ruta(['nombre' => 'Norte corto', 'destino_ubigeo' => $this->distrito('Huanchaco'), 'km_reales' => 560]);
+        $trujillo = DB::table('tramo_anexo_ii')->where('destino', 'Trujillo')->value('id');
+        $this->ruta(['nombre' => 'Norte corto', 'tramo_anexo_ii_id' => $trujillo, 'destino_ubigeo' => $this->distrito('Huanchaco'), 'km_reales' => 560]);
         $vuelta = $this->ruta(['nombre' => 'Vuelta del norte', 'origen_ubigeo' => $this->distrito('Huanchaco'), 'destino_ubigeo' => $this->distrito('Ate'), 'km_reales' => 565]);
         $this->pedir('POST', "/rutas/{$vuelta}/desactivacion")->assertOk();
         $de = fn (string $q) => array_column($this->pedir('GET', "/rutas?{$q}")->assertOk()->json('data'), 'nombre');
@@ -136,20 +137,27 @@ class RutasTest extends CasoConBase
         foreach (['estado=X', 'origen=Lima', 'orden=tenant_id'] as $malo) {
             $this->pedir('GET', "/rutas?{$malo}")->assertUnprocessable();
         }
-        $this->pedir('GET', '/rutas/resumen')->assertJsonPath('data', ['activas' => 2, 'inactivas' => 1]);
+        $this->pedir('GET', '/rutas/resumen')->assertJsonPath('data', ['activas' => 2, 'inactivas' => 1, 'con_tramo' => 1]);
 
-        $lector = new Reader;
-        $lector->open($this->pedir('GET', '/rutas/exportacion?origen=13')->assertOk()->baseResponse->getFile()->getPathname());
-        $filas = [];
-        foreach ($lector->getSheetIterator() as $hoja) {
-            foreach ($hoja->getRowIterator() as $fila) {
-                $filas[] = $fila->toArray();
+        $leer = function (string $q): array {
+            $lector = new Reader;
+            $lector->open($this->pedir('GET', "/rutas/exportacion?{$q}")->assertOk()->baseResponse->getFile()->getPathname());
+            $filas = [];
+            foreach ($lector->getSheetIterator() as $hoja) {
+                foreach ($hoja->getRowIterator() as $fila) {
+                    $filas[] = $fila->toArray();
+                }
             }
-        }
-        $lector->close();
+            $lector->close();
+
+            return $filas;
+        };
+        $filas = $leer('orden=km');
         $fila = array_values(array_filter($filas, fn ($f) => ($f[0] ?? null) === 'Vuelta del norte'))[0];
-        $this->assertSame([565, 'Inactiva'], [$fila[7], $fila[8]]);
-        $this->assertNotContains('Ruta del Sur', array_column($filas, 0));
+        $this->assertSame([565, 'Inactiva'], [$fila[7], $fila[12]]);
+        $conTramo = array_values(array_filter($filas, fn ($f) => ($f[0] ?? null) === 'Norte corto'))[0];
+        $this->assertSame([560, 'Trujillo', 'Lima - Aguas Verdes', 557.24, 157.48, 'Activa'], array_slice($conTramo, 7));
+        $this->assertNotContains('Ruta del Sur', array_column($leer('origen=13'), 0));
     }
 
     #[Test]

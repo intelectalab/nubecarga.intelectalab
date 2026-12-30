@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { Truck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
-import { Aviso, Boton, Confirmacion, Dialogo, Etiqueta, TarjetaDeDatos } from "@/components/ui";
+import { Aviso, Boton, Confirmacion, Dialogo, EncabezadoDeFicha, Etiqueta, TarjetaDeDatos, TarjetaPendiente } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
@@ -11,8 +12,6 @@ import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
 import { DocumentosAdjuntos } from "@/modulos/documentos/DocumentosAdjuntos";
 import { PanelDeUnidad } from "./PanelDeUnidad";
 import { ESTADOS, kilos, marcaYModelo, nombreDeTipo, type Unidad } from "./tipos";
-
-const PENDIENTE = <Etiqueta>Aún no disponible</Etiqueta>;
 
 export function FichaDeUnidad({ id }: { id: string }) {
   const { puede } = useSesion();
@@ -57,42 +56,33 @@ function Contenido({ id }: { id: string }) {
       {!unidad && !falla && <p role="status" className="text-gris">Cargando…</p>}
       {unidad && (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="text-2xl font-extrabold tracking-tight text-azul">{unidad.placa}</h2>
-              <p className="mt-1 flex flex-wrap items-center gap-3">
-                <span>{[nombreDeTipo(unidad), marcaYModelo(unidad), unidad.anio].filter(Boolean).join(" · ")}</span>
-                <Etiqueta tono={ESTADOS[unidad.estado].tono}>{ESTADOS[unidad.estado].nombre}</Etiqueta>
-              </p>
-            </div>
-            {puede("GESTIONAR_UNIDADES") && (
-              <div className="flex flex-wrap gap-2">
-                <Boton tono="linea" tamano="chico" onClick={() => abrir("estado")}>{unidad.estado === "ACTIVO" ? "Desactivar" : "Activar"}</Boton>
-                <Boton tamano="chico" onClick={() => abrir("editar")}>Editar</Boton>
-              </div>
-            )}
-          </div>
+          <EncabezadoDeFicha
+            icono={Truck}
+            nombre={unidad.placa}
+            detalle={[nombreDeTipo(unidad), marcaYModelo(unidad), unidad.anio].filter(Boolean).join(" · ")}
+            estado={<Etiqueta tono={ESTADOS[unidad.estado].tono}>{ESTADOS[unidad.estado].nombre}</Etiqueta>}
+            acciones={puede("GESTIONAR_UNIDADES") && <>
+              <Boton tono="linea" tamano="chico" onClick={() => abrir("estado")}>{unidad.estado === "ACTIVO" ? "Desactivar" : "Activar"}</Boton>
+              <Boton tamano="chico" onClick={() => abrir("editar")}>Editar</Boton>
+            </>}
+          />
 
-          <div className="grid items-start gap-5 xl:grid-cols-2">
-            <TarjetaDeDatos titulo="Datos de la unidad" filas={[
-              ["Tipo", nombreDeTipo(unidad)],
-              ["Configuración", unidad.configuracion],
-              ["Carga útil real", unidad.carga_util_kg === null ? (unidad.tipo === "TRACTO" ? <span className="font-normal text-gris">La pone la carreta</span> : vacio) : kilos(unidad.carga_util_kg)],
-              ["Marca y modelo", marcaYModelo(unidad) || vacio],
-              ["Año", unidad.anio ?? vacio],
-              ["Propiedad", unidad.propio ? "Propia" : "De terceros"],
-              ["Registrada", fechaCompleta(unidad.registrado)],
-            ]} />
-            <TarjetaDeDatos titulo="Movimiento" filas={["Kilometraje", "Costo por km", "Disponibilidad", "Historial de viajes y taller"].map((d) => [d, PENDIENTE])} nota="Se llenará cuando existan los viajes, el combustible y el taller." />
-            <div className="xl:col-span-2">
-              {/* Al cambiar de tracto a camión, o la placa, se vuelve a pedir. */}
-              <DocumentosAdjuntos
-                key={vuelta} ruta={`/unidades/${unidad.id}`} titular={unidad.placa} gestiona={puede("GESTIONAR_UNIDADES")}
-                alRetirar="La unidad quedará sin este documento y dejará de avisarse su vencimiento."
-                nota="Por ahora un documento vencido de la unidad solo se advierte."
-              />
-            </div>
-          </div>
+          <TarjetaDeDatos grupos={[{ titulo: "Datos de la unidad", filas: [
+            ["Tipo", nombreDeTipo(unidad)],
+            ["Configuración", unidad.configuracion],
+            ["Carga útil real", unidad.carga_util_kg === null ? (unidad.tipo === "TRACTO" ? <span className="font-normal text-gris">La pone la carreta</span> : vacio) : kilos(unidad.carga_util_kg)],
+            ["Marca y modelo", marcaYModelo(unidad) || vacio],
+            ["Año", unidad.anio ?? vacio],
+            ["Propiedad", unidad.propio ? "Propia" : "De terceros"],
+            ["Registrada", fechaCompleta(unidad.registrado)],
+          ] }]} />
+          <TarjetaPendiente titulo="Movimiento" cifras={["Kilometraje", "Costo por km", "Disponibilidad", "Historial de viajes y taller"]} cuando="se llenará con los viajes, el combustible y el taller." />
+          {/* Al cambiar de tracto a camión, o la placa, se vuelve a pedir. */}
+          <DocumentosAdjuntos
+            key={vuelta} ruta={`/unidades/${unidad.id}`} titular={unidad.placa} gestiona={puede("GESTIONAR_UNIDADES")}
+            alRetirar="La unidad quedará sin este documento y dejará de avisarse su vencimiento."
+            nota="Por ahora un documento vencido de la unidad solo se advierte."
+          />
 
           {ventana === "editar" && <PanelDeUnidad unidad={unidad} alCerrar={() => setVentana(undefined)} alTerminar={terminar} />}
           {ventana === "estado" && <CambioDeEstado unidad={unidad} alCerrar={() => setVentana(undefined)} alTerminar={terminar} />}

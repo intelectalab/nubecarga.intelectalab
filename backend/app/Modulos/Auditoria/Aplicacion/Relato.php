@@ -18,6 +18,7 @@ use App\Modulos\Maestros\Infraestructura\Modelos\Remolque;
 use App\Modulos\Maestros\Infraestructura\Modelos\Ruta;
 use App\Modulos\Maestros\Infraestructura\Modelos\Ubigeo;
 use App\Modulos\Maestros\Infraestructura\Modelos\Vehiculo;
+use App\Modulos\Maestros\Infraestructura\TramosOficiales;
 
 /** Convierte un registro en palabras que entienda la persona: sin códigos internos ni identificadores. */
 final class Relato
@@ -27,7 +28,7 @@ final class Relato
         'tipo_documento' => 'Documento', 'numero_documento' => 'Número', 'razon_social' => 'Razón social', 'ubigeo' => 'Distrito',
         'contacto_nombre' => 'Contacto', 'contacto_telefono' => 'Teléfono', 'contacto_email' => 'Correo', 'condicion_pago_dias' => 'Plazo de pago',
         'nombres' => 'Nombres', 'apellidos' => 'Apellidos', 'telefono' => 'Teléfono', 'conductor' => 'Conductor',
-        'origen_ubigeo' => 'Origen', 'destino_ubigeo' => 'Destino', 'km_reales' => 'Kilómetros reales',
+        'origen_ubigeo' => 'Origen', 'destino_ubigeo' => 'Destino', 'km_reales' => 'Kilómetros reales', 'tramo_anexo_ii_id' => 'Tramo oficial',
         'documento' => 'Documento', 'numero' => 'Número', 'categoria' => 'Categoría', 'fecha_emision' => 'Emitido', 'fecha_vencimiento' => 'Vence', 'archivo' => 'Archivo',
         'placa' => 'Placa', 'tipo' => 'Tipo', 'configuracion' => 'Configuración', 'carroceria' => 'Carrocería', 'carga_util_kg' => 'Carga útil',
         'marca' => 'Marca', 'modelo' => 'Modelo', 'anio' => 'Año', 'propio' => 'Propia',
@@ -62,9 +63,12 @@ final class Relato
     private array $distritos = [];
 
     /** @var array<string, string> */
+    private array $tramos = [];
+
+    /** @var array<string, string> */
     private array $placas = [];
 
-    public function __construct(private readonly CatalogoDeUnidades $catalogo) {}
+    public function __construct(private readonly CatalogoDeUnidades $catalogo, private readonly TramosOficiales $oficiales) {}
 
     public function contar(Evento $e): array
     {
@@ -127,6 +131,7 @@ final class Relato
     {
         return match (true) {
             $campo === 'segundo_factor' => $valor ? 'activo' : 'sin activar',
+            $campo === 'tramo_anexo_ii_id' => $valor === null ? 'sin elegir' : $this->tramos[$valor] ??= $this->oficiales->nombre((string) $valor) ?? 'Otro',
             is_bool($valor) => $valor ? 'sí' : 'no',
             $valor === null, $valor === [], $valor === '' => 'ninguna',
             $campo === 'rol' => $this->rol((string) $valor),

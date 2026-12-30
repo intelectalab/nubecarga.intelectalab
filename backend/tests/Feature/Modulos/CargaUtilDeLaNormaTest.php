@@ -12,7 +12,7 @@ class CargaUtilDeLaNormaTest extends CasoConBase
     #[Test]
     public function estan_las_configuraciones_del_anexo_iii_con_su_norma_y_vigencia(): void
     {
-        $norma = DB::table('tarifario_referencial_mtc')->sole();
+        $norma = DB::table('tarifario_referencial_mtc')->where('anexo', 3)->sole();
         $this->assertSame(['D.S. 020-2021-MTC', 3, '2021-06-12', '2021-07-01', null, 'VIGENTE'],
             [$norma->norma_sustento, $norma->anexo, $norma->fecha_publicacion, $norma->fecha_inicio_vigencia, $norma->fecha_fin_vigencia, $norma->estado]);
 

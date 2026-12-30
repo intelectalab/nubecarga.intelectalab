@@ -57,6 +57,8 @@ final class LibroExcel
 
     private const NUMERO = '#,##0"  "';
 
+    private const DECIMAL = '#,##0.00"  "';
+
     private const FECHA = '" "dd/mm/yyyy hh:mm';
 
     private const DIA = '" "dd/mm/yyyy';
@@ -148,7 +150,8 @@ final class LibroExcel
             $v instanceof Marca => $v->tono,
             $v instanceof Dia => 'dia',
             $v instanceof DateTimeInterface => 'fecha',
-            is_int($v), is_float($v) => 'numero',
+            is_int($v) => 'numero',
+            is_float($v) => 'decimal',
             default => $columna === 0 ? 'principal' : 'texto',
         };
         $estilo = $this->estilos[$tipo.($par ? ' par' : '')] ??= $this->estilo($tipo, $par);
@@ -180,6 +183,7 @@ final class LibroExcel
             'fecha' => $e->withFormat(self::FECHA)->withCellAlignment(CellAlignment::LEFT),
             'dia' => $e->withFormat(self::DIA)->withCellAlignment(CellAlignment::LEFT),
             'numero' => $e->withFormat(self::NUMERO)->withCellAlignment(CellAlignment::RIGHT),
+            'decimal' => $e->withFormat(self::DECIMAL)->withCellAlignment(CellAlignment::RIGHT),
             'principal' => $e->withFormat(self::TEXTO)->withFontBold(true)->withShouldWrapText(true),
             default => $e->withFormat(self::TEXTO)->withShouldWrapText(true),
         };

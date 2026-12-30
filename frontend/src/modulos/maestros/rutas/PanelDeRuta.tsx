@@ -4,9 +4,10 @@ import { useState, type FormEvent } from "react";
 import { Boton, Campo, Dialogo, SelectorDeDistrito } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
+import { saleDeLima, SelectorDeTramo, useTablaOficial } from "./SelectorDeTramo";
 import type { Ruta } from "./tipos";
 
-type Datos = { nombre: string; origen_ubigeo: string; destino_ubigeo: string; km_reales: string };
+type Datos = { nombre: string; origen_ubigeo: string; destino_ubigeo: string; km_reales: string; tramo_anexo_ii_id: string };
 
 /** Registra una ruta o cambia sus datos. */
 export function PanelDeRuta({ ruta, alCerrar, alTerminar }: { ruta?: Ruta; alCerrar: () => void; alTerminar: (mensaje: string) => void }) {
@@ -15,10 +16,13 @@ export function PanelDeRuta({ ruta, alCerrar, alTerminar }: { ruta?: Ruta; alCer
     origen_ubigeo: ruta?.origen_ubigeo ?? "",
     destino_ubigeo: ruta?.destino_ubigeo ?? "",
     km_reales: ruta ? String(ruta.km_reales) : "",
+    tramo_anexo_ii_id: ruta?.tramo?.id ?? "",
   }));
   const [errores, setErrores] = useState<Partial<Record<keyof Datos, string>>>({});
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [guardando, setGuardando] = useState(false);
+
+  const oficial = useTablaOficial();
 
   const cambiar = (cambio: Partial<Datos>) => setDatos((antes) => ({ ...antes, ...cambio }));
   const campo = (clave: "nombre" | "km_reales") => ({
@@ -46,7 +50,9 @@ export function PanelDeRuta({ ruta, alCerrar, alTerminar }: { ruta?: Ruta; alCer
     setGuardando(true);
     try {
       const nombre = datos.nombre.trim();
-      await pedir(ruta ? `/rutas/${ruta.id}` : "/rutas", { metodo: ruta ? "PUT" : "POST", datos: { ...datos, km_reales: Number(km) } });
+      // Sin la tabla a la vista no se manda nada, y el tramo queda como estaba.
+      const tramo = !oficial.tabla ? undefined : saleDeLima(oficial.tabla, datos.origen_ubigeo) ? datos.tramo_anexo_ii_id || null : null;
+      await pedir(ruta ? `/rutas/${ruta.id}` : "/rutas", { metodo: ruta ? "PUT" : "POST", datos: { ...datos, km_reales: Number(km), tramo_anexo_ii_id: tramo } });
       alTerminar(ruta ? `Se guardaron los cambios de ${nombre}.` : `Se registró la ruta ${nombre}.`);
     } catch (causa) {
       const nueva = comoErrorDeApi(causa);
@@ -73,6 +79,10 @@ export function PanelDeRuta({ ruta, alCerrar, alTerminar }: { ruta?: Ruta; alCer
         <div className="border-t border-linea pt-5">
           <Campo etiqueta="Kilómetros reales" inputMode="numeric" maxLength={7} className="max-w-60" {...campo("km_reales")} ayuda="Distancia de carretera, solo de ida." />
         </div>
+        <fieldset className="border-t border-linea pt-4">
+          <legend className="float-left mb-3 w-full font-titulo font-bold text-azul">Tabla del MTC</legend>
+          <div className="clear-both grid"><SelectorDeTramo {...oficial} origen={datos.origen_ubigeo} valor={datos.tramo_anexo_ii_id} alCambiar={(tramo_anexo_ii_id) => cambiar({ tramo_anexo_ii_id })} retirado={ruta?.tramo_retirado} error={errores.tramo_anexo_ii_id} /></div>
+        </fieldset>
         <div className="flex flex-wrap justify-end gap-3">
           <Boton tono="linea" disabled={guardando} onClick={alCerrar}>Cancelar</Boton>
           <Boton type="submit" cargando={guardando && "Guardando…"}>{ruta ? "Guardar cambios" : "Registrar ruta"}</Boton>

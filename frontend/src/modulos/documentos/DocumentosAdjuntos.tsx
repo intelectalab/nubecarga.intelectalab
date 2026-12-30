@@ -71,7 +71,7 @@ export function DocumentosAdjuntos({ ruta, titular, gestiona, alRetirar, nota, a
 
   return (
     <Tarjeta>
-      <h3 className="border-b border-linea px-4 py-3 font-bold">Documentos</h3>
+      <h3 className="border-b border-linea px-4 py-3 font-bold text-azul">Documentos</h3>
       {sinAbrir && <Aviso tono="critico" className="mx-4 mt-4" titulo={sinAbrir.partes.titulo}>{sinAbrir.partes.detalle}</Aviso>}
       {falla && (
         <div className="p-4">

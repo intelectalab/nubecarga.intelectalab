@@ -15,7 +15,7 @@ class Ruta extends Model
     protected $table = 'ruta';
 
     /** Lo que se escribe en el formulario. El estado cambia aparte. */
-    public const DATOS = ['nombre', 'origen_ubigeo', 'destino_ubigeo', 'km_reales'];
+    public const DATOS = ['nombre', 'origen_ubigeo', 'destino_ubigeo', 'km_reales', 'tramo_anexo_ii_id'];
 
     protected $fillable = self::DATOS;
 
