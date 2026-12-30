@@ -30,7 +30,7 @@ trait ConSuperadmin
         $dueno->table('plan_version')->where('version', '>', 1)->delete();
         $dueno->table('dato_negocio')->update(['razon_social' => 'GRUPO DE SOLUCIONES CREATIVAS', 'ruc' => '20607431117', 'direccion' => null, 'correo' => null, 'whatsapp' => null, 'correo_avisos' => null]);
         $dueno->table('reclamacion_contador')->update(['ultimo' => 0]);
-        foreach (['reclamacion', 'blog_articulo', 'documento_legal', 'solicitud_nota', 'solicitud_demo', 'superadmin_auditoria', 'superadmin_sesion', 'superadmin_usuario'] as $tabla) {
+        foreach (['empresa_plan', 'reclamacion', 'blog_articulo', 'documento_legal', 'solicitud_nota', 'solicitud_demo', 'superadmin_auditoria', 'superadmin_sesion', 'superadmin_usuario'] as $tabla) {
             $dueno->table($tabla)->delete();
         }
     }
@@ -42,7 +42,12 @@ trait ConSuperadmin
 
     private function codigo(int $despues = 0): string
     {
-        $secreto = decrypt($this->plataforma()->table('superadmin_usuario')->value('secreto'), false);
+        return $this->codigoDe(self::CORREO, $despues);
+    }
+
+    private function codigoDe(string $correo, int $despues = 0): string
+    {
+        $secreto = decrypt($this->plataforma()->table('superadmin_usuario')->where('email', $correo)->value('secreto'), false);
 
         return CodigoTemporal::calcular($secreto, CodigoTemporal::paso(now()->getTimestamp()) + $despues);
     }
@@ -60,11 +65,11 @@ trait ConSuperadmin
         $this->ingresar()->assertOk();
     }
 
-    private function ingresar(): TestResponse
+    private function ingresar(string $correo = self::CORREO): TestResponse
     {
-        $r = $this->pedir('POST', '/superadmin/ingreso', ['correo' => self::CORREO, 'clave' => self::FRASE])->assertOk();
+        $r = $this->pedir('POST', '/superadmin/ingreso', ['correo' => $correo, 'clave' => self::FRASE])->assertOk();
         $this->withUnencryptedCookie(SesionController::PENDIENTE, $r->getCookie(SesionController::PENDIENTE, false)->getValue());
-        $r = $this->pedir('POST', '/superadmin/ingreso/codigo', ['codigo' => $this->codigo()]);
+        $r = $this->pedir('POST', '/superadmin/ingreso/codigo', ['codigo' => $this->codigoDe($correo)]);
         if ($r->isOk()) {
             $this->withUnencryptedCookie(SesionController::COOKIE, $r->getCookie(SesionController::COOKIE, false)->getValue());
         }

@@ -5,6 +5,7 @@ namespace App\Modulos\Superadmin\Interfaz;
 use App\Modulos\Acceso\Infraestructura\CodigoQr;
 use App\Modulos\Superadmin\Aplicacion\Cuentas;
 use App\Modulos\Superadmin\Aplicacion\Ingreso;
+use App\Modulos\Superadmin\Dominio\RolDelEquipo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -41,7 +42,7 @@ final class SesionController
     {
         $yo = $request->attributes->get('superadmin');
 
-        return $this->responder(['id' => $yo->id, 'nombre' => $yo->nombre, 'correo' => $yo->email]);
+        return $this->responder(['id' => $yo->id, 'nombre' => $yo->nombre, 'correo' => $yo->email, 'administra' => $yo->rol === RolDelEquipo::Administrador]);
     }
 
     public function salir(Request $request): JsonResponse

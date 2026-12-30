@@ -4,7 +4,10 @@ use App\Modulos\Superadmin\Aplicacion\DocumentosLegales;
 use App\Modulos\Superadmin\Interfaz\AuditoriaController;
 use App\Modulos\Superadmin\Interfaz\BlogController;
 use App\Modulos\Superadmin\Interfaz\EmpresaController;
+use App\Modulos\Superadmin\Interfaz\EquipoController;
+use App\Modulos\Superadmin\Interfaz\InicioController;
 use App\Modulos\Superadmin\Interfaz\PaginaController;
+use App\Modulos\Superadmin\Interfaz\PlanDeEmpresaController;
 use App\Modulos\Superadmin\Interfaz\ReclamacionesController;
 use App\Modulos\Superadmin\Interfaz\SesionController;
 use App\Modulos\Superadmin\Interfaz\SolicitudController;
@@ -18,9 +21,27 @@ Route::prefix('superadmin')->group(function (): void {
         Route::post('/activacion', [SesionController::class, 'activar']);
     });
 
-    Route::middleware(['throttle:superadmin', 'superadmin'])->whereUuid(['id', 'usuario'])->group(function (): void {
+    Route::middleware(['throttle:superadmin', 'superadmin'])->whereUuid(['id', 'usuario', 'contrato'])->group(function (): void {
         Route::get('/sesion', [SesionController::class, 'actual']);
         Route::delete('/sesion', [SesionController::class, 'salir']);
+
+        Route::get('/inicio', InicioController::class);
+
+        Route::middleware('superadmin.administra')->prefix('equipo')->group(function (): void {
+            Route::get('/', [EquipoController::class, 'listar']);
+            Route::get('/exportacion', [EquipoController::class, 'exportar']);
+            Route::post('/', [EquipoController::class, 'invitar'])->middleware('throttle:superadmin-invitar');
+            Route::post('/{id}/invitacion', [EquipoController::class, 'enviarInvitacion'])->middleware('throttle:superadmin-invitar');
+            Route::put('/{id}/rol', [EquipoController::class, 'cambiarRol']);
+            Route::delete('/{id}/sesiones', [EquipoController::class, 'cerrarSesiones']);
+            Route::delete('/{id}', [EquipoController::class, 'retirar']);
+        });
+
+        Route::get('/plan-por-empresa', [PlanDeEmpresaController::class, 'listar']);
+        Route::get('/plan-por-empresa/resumen', [PlanDeEmpresaController::class, 'resumen']);
+        Route::get('/plan-por-empresa/exportacion', [PlanDeEmpresaController::class, 'exportar']);
+        Route::post('/empresas/{id}/planes', [PlanDeEmpresaController::class, 'asignar']);
+        Route::delete('/empresas/{id}/planes/{contrato}', [PlanDeEmpresaController::class, 'anular']);
 
         Route::get('/empresas', [EmpresaController::class, 'listar']);
         Route::get('/empresas/resumen', [EmpresaController::class, 'resumen']);

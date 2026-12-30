@@ -65,7 +65,7 @@ export function IngresoDeSuperadmin() {
           <Boton type="submit" disabled={!codigo.trim()} cargando={enviando && "Comprobando…"}>Ingresar</Boton>
         </form>
         <button type="button" onClick={() => { setPaso("clave"); setFalla(undefined); }} className="mt-5 min-h-10 self-start font-medium text-azul underline underline-offset-4">Volver al inicio</button>
-        <p className="mt-8 border-t border-linea pt-5 text-sm leading-relaxed text-gris">¿Perdió el celular? Quien administra el servidor puede reiniciar su cuenta.</p>
+        <p className="mt-8 border-t border-linea pt-5 text-sm leading-relaxed text-gris">¿Perdió el celular? Pida a un administrador del equipo que restablezca su acceso.</p>
       </>
     );
   }
@@ -80,7 +80,7 @@ export function IngresoDeSuperadmin() {
         <Campo etiqueta="Contraseña" name="clave" type="password" autoComplete="current-password" error={errores.clave} />
         <Boton type="submit" cargando={enviando && "Comprobando…"}>Continuar</Boton>
       </form>
-      <p className="mt-8 border-t border-linea pt-5 text-sm leading-relaxed text-gris">¿Olvidó su contraseña? Quien administra el servidor puede reiniciar su cuenta.</p>
+      <p className="mt-8 border-t border-linea pt-5 text-sm leading-relaxed text-gris">¿Olvidó su contraseña? Pida a un administrador del equipo que restablezca su acceso.</p>
     </>
   );
 }

@@ -24,7 +24,8 @@ async function leer<T>(ruta: string): Promise<T | null> {
   try {
     const respuesta = await fetch(`${process.env.API_URL ?? "http://127.0.0.1:8030"}/api/v1${ruta}`, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(8000) });
     if (!respuesta.ok && respuesta.status !== 404) throw new Error(`La API respondió ${respuesta.status}`);
-    cacheLife({ stale: 60, revalidate: 60, expire: 86400 });
+    // `stale` es solo para quien ya navega el sitio. Con menos de 5 minutos, Next no deja la página lista antes del clic.
+    cacheLife({ stale: 300, revalidate: 60, expire: 86400 });
     return respuesta.ok ? ((await respuesta.json()) as { data: T }).data : null;
   } catch (error) {
     console.error(`No se pudo leer ${ruta} para la página pública`, error);

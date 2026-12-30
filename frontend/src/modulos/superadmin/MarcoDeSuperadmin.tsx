@@ -11,13 +11,15 @@ import { ContextoSuperadmin, recordarDestino, type Superadmin } from "./sesion";
 
 const pronto = (seccion: string): Entrada => ({ ruta: `/superadmin/${seccion}`, nombre: PROXIMAS[seccion].nombre, pronto: true });
 
-const ENLACES: EntradaConIcono[] = [{ ...pronto("inicio"), icono: House }];
+const EQUIPO = "/superadmin/equipo";
+
+const ENLACES: EntradaConIcono[] = [{ ruta: "/superadmin/inicio", nombre: "Inicio", icono: House }];
 
 const GRUPOS: Grupo[] = [
   { nombre: "Clientes", icono: Building2, entradas: [
     { ruta: "/superadmin/empresas", nombre: "Empresas" },
     { ruta: "/superadmin/solicitudes", nombre: "Solicitudes" },
-    pronto("plan-por-empresa"),
+    { ruta: "/superadmin/plan-por-empresa", nombre: "Plan de cada empresa" },
   ] },
   { nombre: "Página web", icono: Globe, entradas: [
     { ruta: "/superadmin/planes", nombre: "Planes" },
@@ -30,10 +32,12 @@ const GRUPOS: Grupo[] = [
   { nombre: "Atención", icono: LifeBuoy, entradas: [pronto("soporte"), pronto("anuncios"), pronto("acceso-de-soporte")] },
   { nombre: "Sistema", icono: Activity, entradas: [pronto("salud"), pronto("errores"), pronto("respaldos")] },
   { nombre: "Administración", icono: ShieldCheck, entradas: [
-    pronto("equipo"),
+    { ruta: EQUIPO, nombre: "Usuarios del equipo" },
     { ruta: "/superadmin/auditoria", nombre: "Auditoría" },
   ] },
 ];
+
+const SIN_EQUIPO = GRUPOS.map((g) => ({ ...g, entradas: g.entradas.filter((e) => e.ruta !== EQUIPO) }));
 
 const PANTALLAS = [...ENLACES, ...GRUPOS.flatMap((g) => g.entradas)];
 
@@ -55,7 +59,7 @@ export function MarcoDeSuperadmin({ children }: { children: ReactNode }) {
       lugar="Administración de NubeCarga"
       persona={sesion && { nombre: sesion.nombre, detalle: sesion.correo }}
       enlaces={ENLACES}
-      grupos={GRUPOS}
+      grupos={sesion?.administra ? GRUPOS : SIN_EQUIPO}
     >
       {sesion && <ContextoSuperadmin value={sesion}>{children}</ContextoSuperadmin>}
     </Marco>

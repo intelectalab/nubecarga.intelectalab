@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 
 /** Una persona del equipo de NubeCarga. */
-export type Superadmin = { id: string; nombre: string; correo: string };
+export type Superadmin = { id: string; nombre: string; correo: string; /** Gestiona al equipo. */ administra: boolean };
 
 export const ContextoSuperadmin = createContext<Superadmin | null>(null);
 
@@ -32,5 +32,5 @@ export function destinoPendiente(): string {
   } catch {
     // Igual que arriba.
   }
-  return "/superadmin/empresas";
+  return "/superadmin/inicio";
 }

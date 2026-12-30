@@ -8,6 +8,7 @@ use App\Compartido\Http\Lista;
 use App\Modulos\Acceso\Dominio\Ruc;
 use App\Modulos\Superadmin\Aplicacion\Bitacora;
 use App\Modulos\Superadmin\Aplicacion\Empresas;
+use App\Modulos\Superadmin\Aplicacion\PlanesDeEmpresas;
 use App\Modulos\Superadmin\Dominio\Accion;
 use App\Modulos\Superadmin\Infraestructura\Modelos\Empresa;
 use App\Modulos\Superadmin\Infraestructura\Modelos\Solicitud;
@@ -25,7 +26,7 @@ final class EmpresaController
 
     private const ESTADOS = ['ACTIVO' => ['Activa', 'ok'], 'SUSPENDIDO' => ['Suspendida', 'critico']];
 
-    public function __construct(private readonly Empresas $empresas, private readonly Bitacora $bitacora) {}
+    public function __construct(private readonly Empresas $empresas, private readonly Bitacora $bitacora, private readonly PlanesDeEmpresas $planes) {}
 
     public function listar(Request $request): JsonResponse
     {
@@ -45,7 +46,7 @@ final class EmpresaController
 
     public function ver(string $id): JsonResponse
     {
-        $empresa = $this->conCifras()->findOrFail($id);
+        $empresa = $this->conCifras()->selectRaw(PlanDeEmpresaController::VEHICULOS.' AS vehiculos')->findOrFail($id);
 
         return $this->responder($this->fila($empresa) + [
             'administradores' => $this->empresas->administradores($id)->map(fn (object $u) => [
@@ -56,6 +57,9 @@ final class EmpresaController
                 'ultimo_acceso' => $u->ultimo_acceso === null ? null : Carbon::parse($u->ultimo_acceso)->toIso8601String(),
             ]),
             'solicitud_id' => Solicitud::withTrashed()->where('empresa_id', $id)->value('id'),
+            'vehiculos' => (int) $empresa->vehiculos,
+            'planes' => $planes = $this->planes->historial($id),
+            'al_mes' => $this->planes->alMes($planes, (int) $empresa->vehiculos),
             'historial' => $this->bitacora->historial('tenant', $id),
         ]);
     }

@@ -9,6 +9,7 @@ import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
 import { Historial } from "../Historial";
+import { PlanDeLaEmpresa } from "../plan/PlanDeLaEmpresa";
 import { ESTADOS, type Administrador, type FichaCompleta } from "./tipos";
 
 export function FichaDeEmpresa({ id }: { id: string }) {
@@ -58,6 +59,7 @@ export function FichaDeEmpresa({ id }: { id: string }) {
             ["Unidades", empresa.unidades],
             ["Origen", empresa.solicitud_id ? <Link key="s" href={`/superadmin/solicitudes/${empresa.solicitud_id}`} className="text-azul hover:underline">Solicitud de demostración</Link> : "Creada directamente"],
           ] }]} />
+          <PlanDeLaEmpresa empresa={empresa} alTerminar={terminar} />
           <Tarjeta className="p-4">
             <h3 className="font-bold text-azul">{empresa.administradores.length === 1 ? "Administrador" : "Administradores"}</h3>
             {empresa.administradores.length === 0 && <p className="mt-3 text-gris">La empresa no tiene administradores.</p>}

@@ -80,7 +80,7 @@ export function ActivarCuenta() {
       </>
     ) : <p role="status" className="text-gris">Revisando el enlace…</p>;
   }
-  if (estado === "vencido") return <Encabezado titulo="Este enlace ya no sirve">Venció o ya se usó. Genere uno nuevo desde el servidor.</Encabezado>;
+  if (estado === "vencido") return <Encabezado titulo="Este enlace ya no sirve">Venció o ya se usó. Pida a un administrador del equipo que le envíe otro.</Encabezado>;
   if (estado === "lista") {
     return (
       <>

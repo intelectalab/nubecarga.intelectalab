@@ -47,6 +47,7 @@ export function PantallaAuditoria() {
           <option value="SOLICITUDES">Solicitudes</option>
           <option value="PAGINA">Página web</option>
           <option value="RECLAMACIONES">Libro de reclamaciones</option>
+          <option value="EQUIPO">Usuarios del equipo</option>
           <option value="EXPORTACIONES">Exportaciones</option>
         </Selector>
         {/* Si las fechas se cruzan, la otra se ajusta en vez de dar error. */}

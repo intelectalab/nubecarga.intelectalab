@@ -67,13 +67,13 @@ En producción:
 
 ## Superadmin
 
-Consola del equipo de NubeCarga en http://localhost:3030/superadmin: empresas, solicitudes de demostración, planes, documentos legales, datos del negocio, blog, libro de reclamaciones y auditoría propia. La página pública lee de ahí los planes, los textos legales, los artículos, el WhatsApp y los datos de contacto, y se actualiza en uno o dos minutos. No tiene registro ni recuperación por la web. La cuenta se crea en el servidor:
+Consola del equipo de NubeCarga en http://localhost:3030/superadmin: inicio con lo pendiente, empresas y su plan, solicitudes de demostración, usuarios del equipo, planes, documentos legales, datos del negocio, blog, libro de reclamaciones y auditoría propia. La página pública lee de ahí los planes, los textos legales, los artículos, el WhatsApp y los datos de contacto, y se actualiza en uno o dos minutos. No tiene registro ni recuperación por la web. La primera cuenta se crea en el servidor; las demás se invitan por correo desde «Usuarios del equipo»:
 
 ```bash
 cd backend && php artisan superadmin:crear "Nombre de la persona" correo@ejemplo.test
 ```
 
-Muestra un enlace de un solo uso, válido una hora, para crear la contraseña y el segundo factor. Si la persona pierde el celular o la contraseña, se repite el mismo comando: anula lo anterior y cierra sus sesiones.
+Muestra un enlace de un solo uso, válido una hora, para crear la contraseña y el segundo factor. Si la persona pierde el celular o la contraseña, otro administrador restablece su acceso. Si no hay otro, se repite el mismo comando: anula lo anterior y cierra sus sesiones.
 
 Entra a la base como `nubecarga_plataforma`, que no puede leer viajes, tarifas, clientes, placas ni contraseñas, ni borrar nada. Las instalaciones nuevas lo crean solas. **En una base que ya existía**, antes de migrar, créelo una vez con una clave propia:
 

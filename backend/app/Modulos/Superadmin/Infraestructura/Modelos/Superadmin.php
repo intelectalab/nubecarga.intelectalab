@@ -2,6 +2,7 @@
 
 namespace App\Modulos\Superadmin\Infraestructura\Modelos;
 
+use App\Modulos\Superadmin\Dominio\RolDelEquipo;
 use Illuminate\Database\Eloquent\Model;
 
 /** Una persona del equipo de NubeCarga. No pertenece a ninguna empresa cliente. */
@@ -16,5 +17,5 @@ class Superadmin extends Model
 
     protected $hidden = ['password_hash', 'secreto', 'activacion_hash'];
 
-    protected $casts = ['secreto' => 'encrypted', 'ultimo_paso' => 'integer', 'activacion_vence' => 'datetime', 'ultimo_acceso' => 'datetime'];
+    protected $casts = ['rol' => RolDelEquipo::class, 'secreto' => 'encrypted', 'ultimo_paso' => 'integer', 'activacion_vence' => 'datetime', 'ultimo_acceso' => 'datetime'];
 }

@@ -32,7 +32,7 @@ final class AuditoriaController
             'fecha' => $e->fecha_hora->toIso8601String(),
             'persona' => $e->usuario?->nombre,
             'accion' => $e->accion->nombre(),
-            'alerta' => $e->accion === Accion::IngresoFallido,
+            'alerta' => in_array($e->accion, [Accion::IngresoFallido, Accion::SinPermiso], true),
             'sobre' => $e->sobre,
             'detalle' => $e->detalle,
             'origen' => $e->ip,
