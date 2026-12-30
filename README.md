@@ -52,7 +52,7 @@ Nadie se registra solo. Una empresa se crea con este comando, que invita por cor
 cd backend && php artisan empresa:crear <ruc> "Razón social" "Nombre de la persona" correo@ejemplo.test
 ```
 
-En local, los correos llegan a http://localhost:8035 y ninguno sale de la computadora. Los de recuperación necesitan `php artisan queue:listen` en marcha.
+En local, los correos llegan a http://localhost:8035 y ninguno sale de la computadora. Los de recuperación y las cotizaciones necesitan `php artisan queue:listen` en marcha.
 
 - Cada correo pertenece a una sola empresa.
 - La sesión viaja en cookies que la página no puede leer. En las pantallas se usa `pedir()` de `src/lib/api.ts`, que la renueva sola.

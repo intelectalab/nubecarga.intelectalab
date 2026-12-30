@@ -24,7 +24,7 @@ final class ConsultaDeAuditoria
                 ->orWhere(fn (Builder $c) => $c->where('entidad', 'usuario')->where('entidad_id', $id)));
         }
         if ($grupo = $filtros['grupo'] ?? null) {
-            $entidad = ['SUCURSALES' => ['sucursal'], 'CLIENTES' => ['cliente'], 'UNIDADES' => ['vehiculo', 'remolque'], 'CONDUCTORES' => ['conductor'], 'RUTAS' => ['ruta'], 'TARIFAS' => ['tarifa', 'recargo', 'costo_km'], 'DOCUMENTOS' => ['documento_adjunto']][$grupo] ?? null;
+            $entidad = ['SUCURSALES' => ['sucursal'], 'CLIENTES' => ['cliente'], 'UNIDADES' => ['vehiculo', 'remolque'], 'CONDUCTORES' => ['conductor'], 'RUTAS' => ['ruta'], 'TARIFAS' => ['tarifa', 'recargo', 'costo_km'], 'COTIZACIONES' => ['cotizacion', 'datos_documento'], 'DOCUMENTOS' => ['documento_adjunto']][$grupo] ?? null;
             $entidad !== null
                 ? $consulta->whereIn('entidad', $entidad)
                 : $consulta->where(fn (Builder $c) => $c->whereIn('accion', Accion::delGrupo($grupo))
@@ -36,7 +36,7 @@ final class ConsultaDeAuditoria
         if ($hasta = $filtros['hasta'] ?? null) {
             $consulta->where('fecha_hora', '<', Carbon::parse($hasta, 'America/Lima')->addDay()->startOfDay()->utc());
         }
-        Lista::buscar($consulta, $filtros['buscar'] ?? null, ["coalesce(usuario.nombre, '')", "coalesce(usuario.email, '')", "coalesce(valores_antes ->> 'nombre', '')", "coalesce(valores_despues ->> 'nombre', '')", "coalesce(valores_antes ->> 'razon_social', '')", "coalesce(valores_despues ->> 'razon_social', '')", "coalesce(valores_antes ->> 'convenio', valores_despues ->> 'convenio', '')", self::placa('antes'), self::placa('despues'), self::conductor('antes'), self::conductor('despues')]);
+        Lista::buscar($consulta, $filtros['buscar'] ?? null, ["coalesce(usuario.nombre, '')", "coalesce(usuario.email, '')", "coalesce(valores_antes ->> 'nombre', '')", "coalesce(valores_despues ->> 'nombre', '')", "coalesce(valores_antes ->> 'razon_social', '')", "coalesce(valores_despues ->> 'razon_social', '')", "coalesce(valores_antes ->> 'convenio', valores_despues ->> 'convenio', '')", "coalesce(valores_despues ->> 'cliente', '')", self::placa('antes'), self::placa('despues'), self::conductor('antes'), self::conductor('despues')]);
         Lista::ordenar($consulta, self::ORDENES[$filtros['orden'] ?? 'fecha'], $filtros['direccion'] ?? 'desc', 'log_auditoria.id');
 
         return $consulta;

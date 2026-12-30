@@ -10,7 +10,7 @@ export function PestanasDeTarifario() {
   return (
     <Pestanas descripcion="Partes de Tarifario y cotizaciones" pestanas={[
       { ruta: "/panel/tarifario", nombre: "Tarifas" },
-      { ruta: "/panel/tarifario/cotizaciones", nombre: "Cotizaciones", pronto: true },
+      { ruta: "/panel/tarifario/cotizaciones", nombre: "Cotizaciones" },
       { ruta: "/panel/tarifario/simulador", nombre: "Simulador de flete" },
       { ruta: "/panel/tarifario/recargos", nombre: puede("VER_MARGENES") ? "Recargos y costos" : "Recargos" },
       ...(puede("VER_RUTAS") ? [{ ruta: "/panel/tarifario/rutas", nombre: "Rutas" }] : []),

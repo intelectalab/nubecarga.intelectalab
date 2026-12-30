@@ -56,7 +56,8 @@ final class SimuladorController
 
         return $this->datos($this->simulador->simular($ruta->id, $ruta->km_reales, [
             'unidad' => $datos['unidad'], 'tipo_carga' => $datos['tipo_carga'], 'cliente_id' => $datos['cliente_id'] ?? null,
-            'cantidad' => $entero('cantidad'), 'precio_centimos' => $entero('precio_centimos'), 'costo_km_centimos' => $entero('costo_km_centimos'),
+            // En esta pantalla se escribe una sola cantidad, según cómo se cobra.
+            'peso_kg' => $entero('cantidad'), 'cantidad' => $entero('cantidad'), 'precio_centimos' => $entero('precio_centimos'), 'costo_km_centimos' => $entero('costo_km_centimos'),
             'vuelve_vacio' => (bool) ($datos['vuelve_vacio'] ?? false),
             'recargos' => array_map(fn (array $r) => ['tipo' => $r['tipo'], 'horas' => isset($r['horas']) ? (int) $r['horas'] : null], array_values($datos['recargos'] ?? [])),
         ], $veCosto, ListaDeTarifas::hoy()) + ['km' => $ruta->km_reales]);

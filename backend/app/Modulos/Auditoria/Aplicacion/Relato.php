@@ -2,6 +2,7 @@
 
 namespace App\Modulos\Auditoria\Aplicacion;
 
+use App\Compartido\Dinero;
 use App\Modulos\Acceso\Dominio\Permiso;
 use App\Modulos\Acceso\Infraestructura\Modelos\Rol;
 use App\Modulos\Acceso\Infraestructura\Modelos\Sucursal;
@@ -21,6 +22,7 @@ use App\Modulos\Maestros\Infraestructura\Modelos\Vehiculo;
 use App\Modulos\Maestros\Infraestructura\TramosOficiales;
 use App\Modulos\Tarifario\Dominio\FormaDeRecargo;
 use App\Modulos\Tarifario\Dominio\ModeloDeTarifa;
+use App\Modulos\Tarifario\Dominio\MotivoDeRechazo;
 use App\Modulos\Tarifario\Infraestructura\CatalogoDeTarifas;
 
 /** Convierte un registro en palabras que entienda la persona: sin códigos internos ni identificadores. */
@@ -36,12 +38,14 @@ final class Relato
         'placa' => 'Placa', 'tipo' => 'Tipo', 'configuracion' => 'Configuración', 'carroceria' => 'Carrocería', 'carga_util_kg' => 'Carga útil',
         'marca' => 'Marca', 'modelo' => 'Modelo', 'anio' => 'Año', 'propio' => 'Propia',
         'convenio' => 'Para', 'tipo_carga' => 'Carga', 'cobro' => 'Se cobra', 'forma' => 'Se cobra', 'precio' => 'Precio sin IGV', 'porcentaje' => 'Porcentaje', 'costo' => 'Costo por km', 'desde' => 'Desde', 'hasta' => 'Hasta',
+        'cliente' => 'Cliente', 'ruta' => 'Ruta', 'total' => 'Total con IGV', 'valida_hasta' => 'Válida hasta', 'motivo_bajo_costo' => 'Menor al costo porque', 'motivo_rechazo' => 'Motivo', 'para' => 'Para', 'copia' => 'Copia',
+        'logo' => 'Logo', 'correo' => 'Correo', 'condiciones' => 'Condiciones',
         'todas_las_sucursales' => 'Todas las sucursales', 'sucursales' => 'Sucursales',
         'excepciones' => 'Excepciones', 'sesiones_cerradas' => 'Sesiones cerradas', 'segundo_factor' => 'Segundo factor',
         'filas' => 'Filas', 'permiso' => 'Necesitaba',
     ];
 
-    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'tarifa' => 'Tarifas', 'recargo' => 'Recargos', 'costo_km' => 'Costo por kilómetro', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
+    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'tarifa' => 'Tarifas', 'recargo' => 'Recargos', 'costo_km' => 'Costo por kilómetro', 'cotizacion' => 'Cotizaciones', 'datos_documento' => 'Datos del documento', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
 
     private const ESTADOS = ['INVITADO' => 'Invitado', 'ACTIVO' => 'Activo', 'SUSPENDIDO' => 'Suspendido', 'INACTIVO' => 'Inactivo'];
 
@@ -109,6 +113,7 @@ final class Relato
             $e->entidad === 'tarifa' && $e->entidad_id !== null => 'Tarifa de '.(($e->valores_despues ?? $e->valores_antes)['nombre'] ?? 'otra ruta'),
             $e->entidad === 'recargo' && $e->entidad_id !== null => 'Recargo: '.(($e->valores_despues ?? $e->valores_antes)['nombre'] ?? 'otro'),
             $e->entidad === 'costo_km' && $e->entidad_id !== null => 'Costo por km de '.(($e->valores_despues ?? $e->valores_antes)['nombre'] ?? 'otra unidad'),
+            $e->entidad === 'cotizacion' && $e->entidad_id !== null => $e->accion === 'DESCARTO_COTIZACION' ? 'Borrador de cotización' : 'Cotización '.($e->valores_despues['nombre'] ?? ''),
             in_array($e->entidad, ['vehiculo', 'remolque'], true) && $e->entidad_id !== null => $this->placas[$e->entidad_id] ??= $this->placa($e->entidad, $e->entidad_id),
             $e->entidad === 'documento_adjunto' && $e->entidad_id !== null => $this->documento($e->valores_despues ?? $e->valores_antes ?? []),
             $e->entidad === 'permiso_empresa' => 'Rol '.$this->rol($e->valores_despues['rol'] ?? ''),
@@ -145,14 +150,15 @@ final class Relato
             $campo === 'cobro' => mb_strtolower(ModeloDeTarifa::tryFrom((string) $valor)?->nombre() ?? 'de otra forma'),
             $campo === 'forma' => mb_strtolower(FormaDeRecargo::tryFrom((string) $valor)?->nombre() ?? 'de otra forma'),
             $campo === 'porcentaje' => rtrim(rtrim(sprintf('%d.%02d', intdiv((int) $valor, 100), (int) $valor % 100), '0'), '.').' %',
-            in_array($campo, ['precio', 'costo'], true) => 'S/ '.number_format(intdiv((int) $valor, 100)).'.'.sprintf('%02d', (int) $valor % 100),
+            in_array($campo, ['precio', 'costo', 'total'], true) => Dinero::escrito((int) $valor),
+            $campo === 'motivo_rechazo' => mb_strtolower(MotivoDeRechazo::tryFrom((string) $valor)?->nombre() ?? 'otro'),
             is_bool($valor) => $valor ? 'sí' : 'no',
             $valor === null, $valor === [], $valor === '' => 'ninguna',
             $campo === 'rol' => $this->rol((string) $valor),
             $campo === 'estado' => self::ESTADOS[$valor] ?? 'Otro',
             in_array($campo, ['ubigeo', 'origen_ubigeo', 'destino_ubigeo'], true) => $this->distritos[$valor] ??= Ubigeo::find($valor)?->completo() ?? 'Otro',
             $campo === 'documento' => TipoDeDocumento::tryFrom((string) $valor)?->nombre() ?? 'Otro',
-            in_array($campo, ['fecha_emision', 'fecha_vencimiento', 'desde', 'hasta'], true) => implode('/', array_reverse(explode('-', (string) $valor))),
+            in_array($campo, ['fecha_emision', 'fecha_vencimiento', 'desde', 'hasta', 'valida_hasta'], true) => implode('/', array_reverse(explode('-', (string) $valor))),
             $campo === 'placa' => Placa::mostrar((string) $valor),
             $campo === 'tipo' => TipoDeUnidad::tryFrom((string) $valor)?->nombre() ?? 'Otro',
             $campo === 'carroceria' => $this->catalogo->carrocerias()[$valor] ?? 'Otra',

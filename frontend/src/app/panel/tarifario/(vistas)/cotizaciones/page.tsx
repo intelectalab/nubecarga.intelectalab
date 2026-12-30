@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PantallaCotizaciones } from "@/modulos/tarifario/Proximas";
+import { PantallaCotizaciones } from "@/modulos/tarifario/cotizaciones/PantallaCotizaciones";
 
 export const metadata: Metadata = { title: "Cotizaciones | NubeCarga" };
 

@@ -97,8 +97,8 @@ export function pedirLista<T>(ruta: string): Promise<{ data: T[]; meta: Meta }> 
 }
 
 /** Guarda en el equipo un archivo generado por la API. */
-export async function descargar(ruta: string): Promise<void> {
-  const respuesta = await conSesion(ruta, () => llamar(ruta, {}));
+export async function descargar(ruta: string, opciones: Opciones = {}): Promise<void> {
+  const respuesta = await conSesion(ruta, () => llamar(ruta, opciones));
   const nombre = /filename="?([^";]+)/.exec(respuesta.headers.get("Content-Disposition") ?? "")?.[1] ?? "nubecarga.xlsx";
   const direccion = URL.createObjectURL(await respuesta.blob());
   const enlace = Object.assign(document.createElement("a"), { href: direccion, download: nombre });

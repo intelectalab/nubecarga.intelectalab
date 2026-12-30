@@ -69,6 +69,8 @@ export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, ordenOr
             alOrdenar({ clave, direccion: direccion as Orden["direccion"] });
           }}
         >
+          {/* La lista puede abrir con un orden que no es de ninguna columna, como lo más reciente. */}
+          {ordenOriginal && !columnas.some((c) => c.clave === ordenOriginal.clave) && <option value={`${ordenOriginal.clave} ${ordenOriginal.direccion}`}>Orden original</option>}
           {columnas.filter((c) => c.ordenable).flatMap((c) => [opcion(c, "asc"), opcion(c, "desc")])}
         </Selector>
       )}

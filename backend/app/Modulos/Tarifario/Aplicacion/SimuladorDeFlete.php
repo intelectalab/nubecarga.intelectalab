@@ -16,7 +16,7 @@ final class SimuladorDeFlete
     public function __construct(private readonly ListaDeTarifas $tarifas, private readonly ListaDeRecargos $recargos, private readonly ListaDeCostos $costos, private readonly CatalogoDeTarifas $catalogo) {}
 
     /**
-     * @param  array{unidad: string, tipo_carga: string, cliente_id: ?string, cantidad: ?int, precio_centimos: ?int, costo_km_centimos: ?int, vuelve_vacio: bool, recargos: list<array{tipo: string, horas: ?int}>}  $datos  ya validados
+     * @param  array{unidad: string, tipo_carga: string, cliente_id: ?string, peso_kg: ?int, cantidad: ?int, precio_centimos: ?int, costo_km_centimos: ?int, vuelve_vacio: bool, recargos: list<array{tipo: string, horas: ?int}>}  $datos  ya validados
      * @param  bool  $veCosto  sin este permiso solo se dice si alcanza, sin cifras
      */
     public function simular(string $rutaId, int $km, array $datos, bool $veCosto, string $dia): array
@@ -57,6 +57,7 @@ final class SimuladorDeFlete
         $cantidad = match ($tarifa->modelo) {
             ModeloDeTarifa::Viaje => 1,
             ModeloDeTarifa::Kilometro => $km,
+            ModeloDeTarifa::Tonelada => $datos['peso_kg'],
             default => $datos['cantidad'],
         };
 
