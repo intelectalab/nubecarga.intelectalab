@@ -16,6 +16,7 @@ export { Indicador } from "./Indicador";
 export { ListaParaMarcar } from "./ListaParaMarcar";
 export { Listado } from "./Listado";
 export { Paginacion } from "./Paginacion";
+export { PantallaProxima, type Proxima } from "./PantallaProxima";
 export { Pestanas, type Pestana } from "./Pestanas";
 export { Selector } from "./Selector";
 export { SelectorDeDistrito } from "./SelectorDeDistrito";

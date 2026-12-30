@@ -48,7 +48,7 @@ function Contenido({ id }: { id: string }) {
 
   return (
     <div className="grid gap-5">
-      <Link href="/panel/rutas" className="w-fit text-sm font-medium text-azul hover:underline">← Volver a rutas</Link>
+      <Link href="/panel/tarifario/rutas" className="w-fit text-sm font-medium text-azul hover:underline">← Volver a rutas</Link>
       {falla && (
         <div>
           <AvisoDeError error={falla} />
@@ -74,6 +74,7 @@ function Contenido({ id }: { id: string }) {
               ["Origen", lugar(ruta.origen)],
               ["Destino", lugar(ruta.destino)],
               ["Kilómetros reales", km(ruta.km_reales)],
+              ...(ruta.tarifas === undefined ? [] : [["Tarifas vigentes", ruta.tarifas || <Etiqueta key="tarifas" tono="alerta">Sin tarifa</Etiqueta>]] satisfies [string, ReactNode][]),
               ["Registrada", fechaCompleta(ruta.registrado)],
             ], nota: "Los kilómetros reales sirven para costos y tarifas. No se usan para la detracción." },
             { titulo: "Tabla oficial del MTC", filas: [
@@ -87,7 +88,7 @@ function Contenido({ id }: { id: string }) {
               ["Corredor", PENDIENTE],
             ], nota: "Los kilómetros virtuales los fija la norma y no son la distancia real. Servirán para la detracción." },
           ]} />
-          <TarjetaPendiente titulo="Tarifas y movimiento" cifras={["Tarifas vigentes", "Viajes del mes", ...(puede("VER_MARGENES") ? ["Margen"] : [])]} cuando="se irá llenando con las tarifas y los viajes." />
+          <TarjetaPendiente titulo="Movimiento" cifras={["Viajes del mes", ...(puede("VER_MARGENES") ? ["Margen"] : [])]} cuando="se llenará con los viajes." />
 
           {ventana === "editar" && <PanelDeRuta ruta={ruta} alCerrar={() => setVentana(undefined)} alTerminar={terminar} />}
           {ventana === "estado" && <CambioDeEstado ruta={ruta} alCerrar={() => setVentana(undefined)} alTerminar={terminar} />}
@@ -120,7 +121,7 @@ function CambioDeEstado({ ruta, alCerrar, alTerminar }: { ruta: Ruta; alCerrar: 
       {falla && <AvisoDeError error={falla} />}
       <Confirmacion peligro={activo} accion={accion} enCurso={activo ? "Desactivando…" : "Activando…"} procesando={procesando} alCancelar={alCerrar} alConfirmar={confirmar}>
         <p className="font-semibold">¿{accion} la ruta {ruta.nombre}?</p>
-        <p>{activo ? "No se podrá elegir en viajes ni tarifas nuevas cuando existan esos módulos. Sus datos se conservan, y puede activarla cuando quiera." : "Vuelve con los mismos datos."}</p>
+        <p>{activo ? "No se podrá elegir en tarifas nuevas, ni en viajes cuando exista ese módulo. Las tarifas que ya tiene siguen vigentes y sus datos se conservan, y puede activarla cuando quiera." : "Vuelve con los mismos datos."}</p>
       </Confirmacion>
     </Dialogo>
   );

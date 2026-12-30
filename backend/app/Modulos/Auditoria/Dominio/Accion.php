@@ -14,6 +14,7 @@ final class Accion
         'UNIDADES' => 'Unidades y remolques',
         'CONDUCTORES' => 'Conductores',
         'RUTAS' => 'Rutas',
+        'TARIFAS' => 'Tarifas',
         'DOCUMENTOS' => 'Documentos',
         'SIN_PERMISO' => 'Intentos sin permiso',
         'EXPORTACIONES' => 'Exportaciones',
@@ -40,6 +41,10 @@ final class Accion
         'REACTIVO' => 'Reactivó',
         'CERRO_SESIONES' => 'Cerró las sesiones',
         'CREO' => 'Creó',
+        'CREO_TARIFA' => 'Registró un precio',
+        'CERRO_TARIFA' => 'Cerró la vigencia',
+        'ANULO_TARIFA' => 'Anuló una tarifa',
+        'REABRIO_TARIFA' => 'Volvió a dejar vigente',
         'SUBIO_DOCUMENTO' => 'Subió',
         'RENOVO_DOCUMENTO' => 'Renovó',
         'ABRIO_DOCUMENTO' => 'Abrió',
@@ -59,8 +64,8 @@ final class Accion
         'EXPORTACIONES' => ['EXPORTO'],
     ];
 
-    /** Gestionar usuarios es una acción crítica (doc 17). */
-    public const CRITICAS = ['INVITO', 'CAMBIO_PERMISOS', 'SUSPENDIO', 'REACTIVO', 'QUITO_SEGUNDO_FACTOR'];
+    /** Gestionar usuarios y cambiar tarifas son acciones críticas (doc 17). */
+    public const CRITICAS = ['INVITO', 'CAMBIO_PERMISOS', 'SUSPENDIO', 'REACTIVO', 'QUITO_SEGUNDO_FACTOR', 'CREO_TARIFA', 'CERRO_TARIFA', 'ANULO_TARIFA', 'REABRIO_TARIFA'];
 
     public static function nombre(string $codigo): string
     {

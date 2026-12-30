@@ -20,7 +20,7 @@ export function MarcoDelPanel({ children }: { children: ReactNode }) {
     <Marco
       {...estado}
       ruta={ruta}
-      titulo={tituloDe(ruta)}
+      titulo={tituloDe(ruta, sesion)}
       lugar={sesion && <>{sesion.empresa.nombre} · <span className="whitespace-nowrap">RUC {sesion.empresa.ruc}</span></>}
       persona={sesion && { nombre: sesion.usuario.nombre, detalle: sesion.usuario.rol.nombre, cuenta: MI_CUENTA }}
       enlaces={[INICIO]}

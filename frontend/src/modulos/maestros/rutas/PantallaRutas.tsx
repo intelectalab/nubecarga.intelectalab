@@ -13,9 +13,6 @@ import { ESTADOS, km, kmVirtuales, porCarretera, type Ruta } from "./tipos";
 
 const SIN_FILTROS = { origen: "", destino: "", estado: "" };
 
-/** Depende de un módulo que aún no existe. */
-const PENDIENTE = <span className="text-gris"><span aria-hidden>—</span><span className="sr-only">Aún no disponible</span></span>;
-
 export function PantallaRutas() {
   const { puede } = useSesion();
   if (!puede("VER_RUTAS")) return <Aviso tono="alerta" titulo="No tiene permiso para ver las rutas">Pídalo al administrador de su empresa.</Aviso>;
@@ -32,8 +29,10 @@ function Contenido() {
     ordenInicial: { clave: "nombre", direccion: "asc" },
   });
   const [resumen, setResumen] = useState<{ activas: number; inactivas: number; con_tramo: number }>();
+  const [tarifas, setTarifas] = useState<{ rutas: number; rutas_sin_tarifa: number }>();
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [vuelta, setVuelta] = useState(0);
+  const veTarifas = puede("VER_TARIFAS");
   const [registrando, setRegistrando] = useState(false);
 
   useEffect(() => {
@@ -41,19 +40,20 @@ function Contenido() {
     pedir<{ activas: number; inactivas: number; con_tramo: number }>("/rutas/resumen")
       .then((r) => { if (vigente) { setResumen(r); setFalla(undefined); } })
       .catch((causa) => { if (vigente) setFalla(comoErrorDeApi(causa)); });
+    if (veTarifas) pedir<{ rutas: number; rutas_sin_tarifa: number }>("/tarifas/resumen").then((r) => { if (vigente) setTarifas(r); }).catch((causa) => { if (vigente) setFalla(comoErrorDeApi(causa)); });
     return () => { vigente = false; };
-  }, [vuelta]);
+  }, [vuelta, veTarifas]);
 
   const lugar = (l: Ruta["origen"]) => <>{l.distrito}<span className="block text-gris">{l.departamento}</span></>;
   const columnas: Columna<Ruta>[] = [
-    { clave: "nombre", titulo: "Ruta", ordenable: true, celda: (r) => <Link href={`/panel/rutas/${r.id}`} className="font-semibold text-azul hover:underline">{r.nombre}</Link> },
+    { clave: "nombre", titulo: "Ruta", ordenable: true, celda: (r) => <Link href={`/panel/tarifario/rutas/${r.id}`} className="font-semibold text-azul hover:underline">{r.nombre}</Link> },
     { clave: "origen", titulo: "Origen", ordenable: true, celda: (r) => lugar(r.origen) },
     { clave: "destino", titulo: "Destino", ordenable: true, celda: (r) => lugar(r.destino) },
     { clave: "km", titulo: "Km reales", ordenable: true, celda: (r) => <span className="whitespace-nowrap tabular-nums">{km(r.km_reales)}</span> },
     { clave: "tramo", titulo: "Tramo oficial", ordenable: true, celda: (r) => r.tramo ? <span title={`Por ${porCarretera(r.tramo)}`}>{r.tramo.destino}<span className="block whitespace-nowrap text-gris tabular-nums">{kmVirtuales(r.tramo.km_virtual)} virtuales</span></span> : <span className="text-gris">Sin tramo</span> },
-    { clave: "tarifas", titulo: "Tarifas", celda: () => PENDIENTE },
+    ...(veTarifas ? [{ clave: "tarifas", titulo: "Tarifas", celda: (r: Ruta) => r.tarifas ? <span className="whitespace-nowrap">{r.tarifas} {r.tarifas === 1 ? "vigente" : "vigentes"}</span> : <Etiqueta tono="alerta">Sin tarifa</Etiqueta> }] : []),
     { clave: "estado", titulo: "Estado", ordenable: true, celda: (r) => <Etiqueta tono={ESTADOS[r.estado].tono}>{ESTADOS[r.estado].nombre}</Etiqueta> },
-    { clave: "acciones", titulo: "Acciones", acciones: true, celda: (r) => <EnlaceBoton tono="linea" tamano="chico" className="whitespace-nowrap" href={`/panel/rutas/${r.id}`} aria-label={`Ver la ficha de ${r.nombre}`}>Ver ficha</EnlaceBoton> },
+    { clave: "acciones", titulo: "Acciones", acciones: true, celda: (r) => <EnlaceBoton tono="linea" tamano="chico" className="whitespace-nowrap" href={`/panel/tarifario/rutas/${r.id}`} aria-label={`Ver la ficha de ${r.nombre}`}>Ver ficha</EnlaceBoton> },
   ];
   const departamentos = lugares(ubigeos, 2).map((d) => <option key={d.codigo} value={d.codigo}>{d.nombre}</option>);
 
@@ -63,7 +63,7 @@ function Contenido() {
       <dl className="grid grid-cols-2 gap-3 xl:grid-cols-3">
         <Indicador titulo="Rutas activas" valor={resumen?.activas ?? "…"} detalle={resumen ? `${resumen.inactivas} ${resumen.inactivas === 1 ? "inactiva" : "inactivas"}` : ""} />
         <Indicador titulo="Con tramo oficial" valor={resumen?.con_tramo ?? "…"} detalle="de las activas" />
-        <Indicador titulo="Con tarifa vigente" valor="—" detalle="Aún no disponible" />
+        {veTarifas && <Indicador titulo="Con tarifa vigente" valor={tarifas ? tarifas.rutas - tarifas.rutas_sin_tarifa : "…"} detalle="de las activas" />}
       </dl>
       <Listado
         titulo="Rutas de la empresa"

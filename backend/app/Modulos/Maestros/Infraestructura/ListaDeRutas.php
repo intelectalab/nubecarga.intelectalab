@@ -4,6 +4,7 @@ namespace App\Modulos\Maestros\Infraestructura;
 
 use App\Compartido\Http\Lista;
 use App\Modulos\Maestros\Infraestructura\Modelos\Ruta;
+use App\Modulos\Tarifario\Infraestructura\ListaDeTarifas;
 use Illuminate\Database\Eloquent\Builder;
 
 /** Las rutas son de toda la empresa: no se separan por sucursal. */
@@ -23,6 +24,7 @@ final class ListaDeRutas
         $consulta = Ruta::query()->select('ruta.*')->with(['origen', 'destino'])
             ->join('ubigeo AS o', 'o.codigo', '=', 'ruta.origen_ubigeo')
             ->join('ubigeo AS d', 'd.codigo', '=', 'ruta.destino_ubigeo');
+        ListaDeTarifas::contarPorRuta($consulta);
         $this->tramos->unir($consulta)
             ->when($filtros['origen'] ?? null, fn (Builder $c, string $codigo) => $c->where('ruta.origen_ubigeo', 'like', "{$codigo}%"))
             ->when($filtros['destino'] ?? null, fn (Builder $c, string $codigo) => $c->where('ruta.destino_ubigeo', 'like', "{$codigo}%"))

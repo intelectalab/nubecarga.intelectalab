@@ -10,9 +10,12 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/v1/:ruta*", destination: `${API_URL}/api/v1/:ruta*` }];
   },
-  // Sucursales pasó a ser una pestaña: los enlaces guardados siguen sirviendo.
+  // Sucursales y Rutas pasaron a ser pestañas: los enlaces guardados siguen sirviendo.
   async redirects() {
-    return [{ source: "/panel/sucursales", destination: "/panel/usuarios/sucursales", permanent: false }];
+    return [
+      { source: "/panel/sucursales", destination: "/panel/usuarios/sucursales", permanent: false },
+      { source: "/panel/rutas/:resto*", destination: "/panel/tarifario/rutas/:resto*", permanent: false },
+    ];
   },
   async headers() {
     return [{

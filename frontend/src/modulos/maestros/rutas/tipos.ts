@@ -30,6 +30,8 @@ export type Ruta = {
   tramo: (Tramo & { norma: string; desde: string }) | null;
   /** El que se eligió, si la tabla vigente ya no lo trae. */
   tramo_retirado: string | null;
+  /** Vigentes hoy. Solo llega si la persona puede ver tarifas. */
+  tarifas?: number;
   estado: "ACTIVO" | "INACTIVO";
   registrado: string;
 };

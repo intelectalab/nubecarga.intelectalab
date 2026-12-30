@@ -23,6 +23,7 @@ class PermisoTest extends TestCase
             'CERRAR_LIQUIDACION' => 'SI SI SI NO NO NO',
             'REABRIR_LIQUIDACION' => 'SI NO NO NO NO NO',
             'EMITIR_FACTURA' => 'SI NO SI NO NO NO',
+            'VER_TARIFAS' => 'SI SI NO NO NO NO',
             'CAMBIAR_TARIFA' => 'SI NO NO NO NO NO',
             'CAMBIAR_COSTEO' => 'SI NO NO NO NO NO',
             'VER_MARGENES' => 'SI CONFIGURABLE SI NO NO NO',
@@ -51,6 +52,6 @@ class PermisoTest extends TestCase
         $this->assertContains('VER_MARGENES', Permiso::resultantes(RolBase::Operaciones, ['VER_MARGENES' => true]));
         $this->assertNotContains('VER_MARGENES', Permiso::resultantes(RolBase::Operaciones, ['VER_MARGENES' => true], ['VER_MARGENES' => false]));
         $this->assertContains('TESORERIA', Permiso::resultantes(RolBase::Taller, [], ['TESORERIA' => true]));
-        $this->assertCount(22, Permiso::resultantes(RolBase::Administrador, [], ['GESTIONAR_USUARIOS' => false]));
+        $this->assertCount(23, Permiso::resultantes(RolBase::Administrador, [], ['GESTIONAR_USUARIOS' => false]));
     }
 }

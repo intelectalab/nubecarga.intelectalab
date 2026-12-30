@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PantallaProxima } from "@/modulos/superadmin/PantallaProxima";
+import { PantallaProxima } from "@/components/ui";
 import { PROXIMAS } from "@/modulos/superadmin/proximamente";
 
 export const metadata: Metadata = { title: "Próximamente | NubeCarga" };

@@ -19,6 +19,8 @@ use App\Modulos\Maestros\Infraestructura\Modelos\Ruta;
 use App\Modulos\Maestros\Infraestructura\Modelos\Ubigeo;
 use App\Modulos\Maestros\Infraestructura\Modelos\Vehiculo;
 use App\Modulos\Maestros\Infraestructura\TramosOficiales;
+use App\Modulos\Tarifario\Dominio\ModeloDeTarifa;
+use App\Modulos\Tarifario\Infraestructura\CatalogoDeTarifas;
 
 /** Convierte un registro en palabras que entienda la persona: sin códigos internos ni identificadores. */
 final class Relato
@@ -32,12 +34,13 @@ final class Relato
         'documento' => 'Documento', 'numero' => 'Número', 'categoria' => 'Categoría', 'fecha_emision' => 'Emitido', 'fecha_vencimiento' => 'Vence', 'archivo' => 'Archivo',
         'placa' => 'Placa', 'tipo' => 'Tipo', 'configuracion' => 'Configuración', 'carroceria' => 'Carrocería', 'carga_util_kg' => 'Carga útil',
         'marca' => 'Marca', 'modelo' => 'Modelo', 'anio' => 'Año', 'propio' => 'Propia',
+        'convenio' => 'Para', 'tipo_carga' => 'Carga', 'cobro' => 'Se cobra', 'precio' => 'Precio sin IGV', 'desde' => 'Desde', 'hasta' => 'Hasta',
         'todas_las_sucursales' => 'Todas las sucursales', 'sucursales' => 'Sucursales',
         'excepciones' => 'Excepciones', 'sesiones_cerradas' => 'Sesiones cerradas', 'segundo_factor' => 'Segundo factor',
         'filas' => 'Filas', 'permiso' => 'Necesitaba',
     ];
 
-    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
+    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'tarifa' => 'Tarifas', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
 
     private const ESTADOS = ['INVITADO' => 'Invitado', 'ACTIVO' => 'Activo', 'SUSPENDIDO' => 'Suspendido', 'INACTIVO' => 'Inactivo'];
 
@@ -68,7 +71,7 @@ final class Relato
     /** @var array<string, string> */
     private array $placas = [];
 
-    public function __construct(private readonly CatalogoDeUnidades $catalogo, private readonly TramosOficiales $oficiales) {}
+    public function __construct(private readonly CatalogoDeUnidades $catalogo, private readonly TramosOficiales $oficiales, private readonly CatalogoDeTarifas $tarifas) {}
 
     public function contar(Evento $e): array
     {
@@ -102,6 +105,7 @@ final class Relato
             $e->entidad === 'cliente' && $e->entidad_id !== null => $this->clientes[$e->entidad_id] ??= Cliente::withTrashed()->whereKey($e->entidad_id)->value('razon_social') ?? 'Otro cliente',
             $e->entidad === 'conductor' && $e->entidad_id !== null => $this->conductores[$e->entidad_id] ??= Conductor::withTrashed()->find($e->entidad_id)?->nombreCompleto() ?? 'Otro conductor',
             $e->entidad === 'ruta' && $e->entidad_id !== null => $this->rutas[$e->entidad_id] ??= Ruta::withTrashed()->whereKey($e->entidad_id)->value('nombre') ?? 'Otra ruta',
+            $e->entidad === 'tarifa' && $e->entidad_id !== null => 'Tarifa de '.(($e->valores_despues ?? $e->valores_antes)['nombre'] ?? 'otra ruta'),
             in_array($e->entidad, ['vehiculo', 'remolque'], true) && $e->entidad_id !== null => $this->placas[$e->entidad_id] ??= $this->placa($e->entidad, $e->entidad_id),
             $e->entidad === 'documento_adjunto' && $e->entidad_id !== null => $this->documento($e->valores_despues ?? $e->valores_antes ?? []),
             $e->entidad === 'permiso_empresa' => 'Rol '.$this->rol($e->valores_despues['rol'] ?? ''),
@@ -132,13 +136,18 @@ final class Relato
         return match (true) {
             $campo === 'segundo_factor' => $valor ? 'activo' : 'sin activar',
             $campo === 'tramo_anexo_ii_id' => $valor === null ? 'sin elegir' : $this->tramos[$valor] ??= $this->oficiales->nombre((string) $valor) ?? 'Otro',
+            $campo === 'convenio' => $valor ?? 'todos los clientes',
+            $campo === 'tipo_carga' => $valor === null ? 'cualquier carga' : mb_strtolower($this->tarifas->cargas()[$valor] ?? 'otra'),
+            $campo === 'hasta' && $valor === null => 'sin fecha final',
+            $campo === 'cobro' => mb_strtolower(ModeloDeTarifa::tryFrom((string) $valor)?->nombre() ?? 'de otra forma'),
+            $campo === 'precio' => 'S/ '.number_format(intdiv((int) $valor, 100)).'.'.sprintf('%02d', (int) $valor % 100),
             is_bool($valor) => $valor ? 'sí' : 'no',
             $valor === null, $valor === [], $valor === '' => 'ninguna',
             $campo === 'rol' => $this->rol((string) $valor),
             $campo === 'estado' => self::ESTADOS[$valor] ?? 'Otro',
             in_array($campo, ['ubigeo', 'origen_ubigeo', 'destino_ubigeo'], true) => $this->distritos[$valor] ??= Ubigeo::find($valor)?->completo() ?? 'Otro',
             $campo === 'documento' => TipoDeDocumento::tryFrom((string) $valor)?->nombre() ?? 'Otro',
-            in_array($campo, ['fecha_emision', 'fecha_vencimiento'], true) => implode('/', array_reverse(explode('-', (string) $valor))),
+            in_array($campo, ['fecha_emision', 'fecha_vencimiento', 'desde', 'hasta'], true) => implode('/', array_reverse(explode('-', (string) $valor))),
             $campo === 'placa' => Placa::mostrar((string) $valor),
             $campo === 'tipo' => TipoDeUnidad::tryFrom((string) $valor)?->nombre() ?? 'Otro',
             $campo === 'carroceria' => $this->catalogo->carrocerias()[$valor] ?? 'Otra',

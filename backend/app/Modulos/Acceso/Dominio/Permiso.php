@@ -2,7 +2,7 @@
 
 namespace App\Modulos\Acceso\Dominio;
 
-/** Los permisos y su matriz base: los 16 del doc 17 y los de maestros, que aprobó la dueña el 29/12/2026. */
+/** Los permisos y su matriz base: los 16 del doc 17 y los de maestros y tarifas, que aprobó la dueña en diciembre de 2026. */
 enum Permiso: string
 {
     case VerViajes = 'VER_VIAJES';
@@ -14,6 +14,7 @@ enum Permiso: string
     case CerrarLiquidacion = 'CERRAR_LIQUIDACION';
     case ReabrirLiquidacion = 'REABRIR_LIQUIDACION';
     case EmitirFactura = 'EMITIR_FACTURA';
+    case VerTarifas = 'VER_TARIFAS';
     case CambiarTarifa = 'CAMBIAR_TARIFA';
     case CambiarCosteo = 'CAMBIAR_COSTEO';
     case VerMargenes = 'VER_MARGENES';
@@ -40,6 +41,7 @@ enum Permiso: string
             self::CerrarLiquidacion => 'Cerrar liquidaciones',
             self::ReabrirLiquidacion => 'Reabrir liquidaciones',
             self::EmitirFactura => 'Emitir facturas',
+            self::VerTarifas => 'Ver tarifas y cotizar',
             self::CambiarTarifa => 'Crear o cambiar tarifas',
             self::CambiarCosteo => 'Cambiar parámetros de costeo',
             self::VerMargenes => 'Ver márgenes y rentabilidad',
@@ -72,7 +74,7 @@ enum Permiso: string
         [$si, $no] = [Alcance::Si, Alcance::No];
         $fila = match ($this) {
             self::VerViajes => [$si, $si, $no, Alcance::Propio, Alcance::Propio],
-            self::ProgramarViajes, self::GestionarUnidades, self::GestionarConductores, self::GestionarRutas => [$si, $no, $no, $no, $no],
+            self::ProgramarViajes, self::GestionarUnidades, self::GestionarConductores, self::GestionarRutas, self::VerTarifas => [$si, $no, $no, $no, $no],
             self::EmitirGre, self::AnularGre, self::AprobarGasto, self::CerrarLiquidacion, self::GestionarClientes, self::VerRutas => [$si, $si, $no, $no, $no],
             self::RegistrarGasto => [$si, $si, $no, Alcance::PorValidar, $no],
             self::EmitirFactura, self::Tesoreria => [$no, $si, $no, $no, $no],

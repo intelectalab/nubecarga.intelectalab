@@ -19,3 +19,6 @@ export function fechaCompleta(fecha: string): string {
 export function fechaCorta(fecha: string): string {
   return DIA.format(new Date(`${fecha}T00:00:00Z`));
 }
+
+/** El día de hoy en el Perú, como «2027-01-10». */
+export const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());

@@ -1,5 +1,5 @@
 /** Secciones que aún no existen: qué habrá en cada una y de qué dependen. Al construir una, se quita de aquí y se crea su página. */
-export type Proxima = { nombre: string; idea: string; tendra: string[]; cuando: string };
+import type { Proxima } from "@/components/ui";
 
 const CON_CLIENTES = "Cuando haya empresas usando el sistema a diario.";
 const CON_PAGOS = "Cuando haya empresas pagando y se defina cómo se cobra.";

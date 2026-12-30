@@ -1,7 +1,10 @@
 import { Check } from "lucide-react";
-import { Etiqueta, Tarjeta } from "@/components/ui";
-import type { Proxima } from "./proximamente";
+import { Etiqueta } from "./Etiqueta";
+import { Tarjeta } from "./Tarjeta";
 
+export type Proxima = { nombre: string; idea: string; tendra: string[]; cuando: string };
+
+/** Lo que habrá en una sección que todavía no está hecha. */
 export function PantallaProxima({ seccion }: { seccion: Proxima }) {
   return (
     <Tarjeta className="max-w-3xl p-5 sm:p-7">

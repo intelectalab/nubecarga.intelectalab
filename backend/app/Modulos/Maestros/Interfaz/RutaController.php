@@ -7,6 +7,8 @@ use App\Compartido\Excel\LibroExcel;
 use App\Compartido\Excel\Marca;
 use App\Compartido\Http\ErrorDeNegocio;
 use App\Compartido\Http\Lista;
+use App\Modulos\Acceso\Aplicacion\Permisos;
+use App\Modulos\Acceso\Dominio\Permiso;
 use App\Modulos\Maestros\Aplicacion\GestionDeRutas;
 use App\Modulos\Maestros\Dominio\TramoOficial;
 use App\Modulos\Maestros\Infraestructura\ListaDeRutas;
@@ -21,13 +23,13 @@ final class RutaController
 {
     private const NOMBRES = ['nombre' => 'el nombre', 'origen_ubigeo' => 'el distrito de origen', 'destino_ubigeo' => 'el distrito de destino', 'km_reales' => 'los kilómetros reales', 'tramo_anexo_ii_id' => 'el tramo oficial'];
 
-    public function __construct(private readonly GestionDeRutas $gestion, private readonly ListaDeRutas $lista, private readonly TramosOficiales $tramos) {}
+    public function __construct(private readonly GestionDeRutas $gestion, private readonly ListaDeRutas $lista, private readonly TramosOficiales $tramos, private readonly Permisos $permisos) {}
 
     public function listar(Request $request): JsonResponse
     {
         $filtros = $this->filtros($request);
 
-        return Lista::responder($this->lista->consulta($filtros), $filtros, $this->fila(...));
+        return Lista::responder($this->lista->consulta($filtros), $filtros, fn (Ruta $r) => $this->fila($r, $this->veTarifas($request)));
     }
 
     public function resumen(): JsonResponse
@@ -35,9 +37,9 @@ final class RutaController
         return $this->datos($this->lista->resumen());
     }
 
-    public function ver(string $id): JsonResponse
+    public function ver(Request $request, string $id): JsonResponse
     {
-        return $this->datos($this->fila($this->lista->una($id)));
+        return $this->datos($this->fila($this->lista->una($id), $this->veTarifas($request)));
     }
 
     public function crear(Request $request): JsonResponse
@@ -125,7 +127,12 @@ final class RutaController
         return ['tramo_anexo_ii_id' => $tramo, 'nombre' => preg_replace('/\s+/u', ' ', trim($datos['nombre'])), 'km_reales' => (int) $datos['km_reales']] + $datos;
     }
 
-    private function fila(Ruta $r): array
+    private function veTarifas(Request $request): bool
+    {
+        return $this->permisos->tiene($request->user(), Permiso::VerTarifas);
+    }
+
+    private function fila(Ruta $r, bool $conTarifas): array
     {
         return $r->only(['id', 'nombre', 'origen_ubigeo', 'destino_ubigeo', 'km_reales', 'estado']) + [
             'origen' => $r->origen->only(['distrito', 'provincia', 'departamento']),
@@ -137,7 +144,7 @@ final class RutaController
             // El que se eligió, si la tabla vigente ya no lo trae.
             'tramo_retirado' => $r->tramo_id === null ? $r->tramo_elegido : null,
             'registrado' => $r->created_at->toIso8601String(),
-        ];
+        ] + ($conTarifas ? ['tarifas' => (int) $r->tarifas] : []);
     }
 
     private function datos(array|object $datos, int $estado = 200): JsonResponse

@@ -24,4 +24,4 @@ export const precioDelPlan = (p: { precio: Dinero; modalidad: Modalidad }) => `$
 export const vehiculosActivos = (n: number) => (n === 1 ? "1 vehículo activo" : `${n} vehículos activos`);
 
 /** Hoy en Lima, como «2027-01-10». */
-export const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
+export { hoy } from "@/lib/fechas";
