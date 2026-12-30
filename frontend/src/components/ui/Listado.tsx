@@ -57,7 +57,7 @@ export function Listado<T, F extends Record<string, string>>({ titulo, lista, co
         </div>
       </div>
       <div className="flex flex-wrap gap-2 border-b border-linea px-4 py-3">
-        <Buscador etiqueta={buscador} valor={lista.buscar} alBuscar={lista.escribir} className="w-full sm:w-64" />
+        <Buscador etiqueta={buscador} valor={lista.buscar} alBuscar={lista.escribir} className="w-full sm:w-80" />
         {filtros}
         {lista.hayFiltros && <Boton tono="linea" tamano="chico" onClick={lista.limpiar}>Limpiar filtros</Boton>}
       </div>

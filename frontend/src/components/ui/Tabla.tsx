@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDown, ArrowUp, ArrowUpDown, Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import { siguienteOrden, type Orden } from "@/lib/useLista";
 import { Selector } from "./Selector";
@@ -30,8 +31,22 @@ type Props<T> = {
 };
 
 export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, ordenOriginal, alOrdenar, cargando = false, vacio, apilar = true }: Props<T>) {
-  if (!filas) return <p role="status" className="px-4 py-10 text-center text-gris">Cargando…</p>;
-  if (filas.length === 0 && !cargando) return <div className="px-4 py-10 text-center text-gris">{vacio}</div>;
+  if (!filas) {
+    return (
+      <div role="status" className="grid gap-4 p-4">
+        <span className="sr-only">Cargando…</span>
+        {[1, 2, 3, 4, 5].map((n) => <span key={n} aria-hidden className="h-6 animate-pulse rounded bg-linea/70 motion-reduce:animate-none" />)}
+      </div>
+    );
+  }
+  if (filas.length === 0 && !cargando) {
+    return (
+      <div className="grid justify-items-center gap-2 px-4 py-10 text-center text-gris">
+        <Inbox aria-hidden size={28} />
+        <div>{vacio}</div>
+      </div>
+    );
+  }
 
   // Al apilar cambia el «display» y algunos navegadores olvidan que es una tabla: por eso los «role».
   const a = apilar;
@@ -63,6 +78,7 @@ export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, ordenOr
             <tr role="row" className="border-b border-linea bg-papel text-gris">
               {columnas.map((c, i) => {
                 const activa = orden?.clave === c.clave;
+                const Flecha = !activa ? ArrowUpDown : orden.direccion === "asc" ? ArrowUp : ArrowDown;
                 const siguiente = orden && siguienteOrden(c.clave, orden, ordenOriginal ?? { clave: c.clave, direccion: "asc" });
                 return (
                   <th
@@ -77,10 +93,10 @@ export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, ordenOr
                         type="button"
                         title={esOriginal(siguiente) ? "Volver al orden original" : siguiente.direccion === "asc" ? "Ordenar de menor a mayor" : "Ordenar de mayor a menor"}
                         onClick={() => alOrdenar(siguiente)}
-                        className="-mx-1 flex min-h-8 items-center gap-1 rounded px-1 hover:text-azul"
+                        className={`-mx-1 flex min-h-8 items-center gap-1.5 rounded px-1 hover:text-azul ${activa ? "text-azul" : ""}`}
                       >
                         {c.titulo}
-                        <span aria-hidden className={activa ? "text-azul" : "opacity-50"}>{activa ? (orden.direccion === "asc" ? "↑" : "↓") : "↕"}</span>
+                        <Flecha aria-hidden size={14} className={activa ? "" : "opacity-50"} />
                       </button>
                     ) : c.titulo}
                   </th>
@@ -88,18 +104,18 @@ export function Tabla<T>({ descripcion, columnas, filas, claveDe, orden, ordenOr
               })}
             </tr>
           </thead>
-          <tbody role="rowgroup" className={a ? "@max-4xl:block" : ""}>
+          <tbody role="rowgroup" className={a ? "@max-4xl:grid @max-4xl:gap-3 @max-4xl:p-3" : ""}>
             {filas.map((fila) => (
-              <tr role="row" key={claveDe(fila)} className={`border-b border-linea last:border-b-0 ${a ? "@max-4xl:grid @max-4xl:gap-x-6 @max-4xl:gap-y-2 @max-4xl:p-4 @xl:grid-cols-2" : ""}`}>
+              <tr role="row" key={claveDe(fila)} className={`group transition-colors hover:bg-papel ${a ? "border-linea @max-4xl:grid @max-4xl:gap-x-6 @max-4xl:gap-y-2 @max-4xl:rounded-lg @max-4xl:border @max-4xl:p-4 @xl:grid-cols-2 @4xl:border-b @4xl:last:border-b-0" : "border-b border-linea last:border-b-0"}`}>
                 {columnas.map((c, i) => (
                   <td
                     key={c.clave}
                     role="cell"
                     className={a
-                      ? `min-w-0 @4xl:px-4 @4xl:py-2.5 ${c.acciones ? "@4xl:text-right" : "@max-4xl:grid @max-4xl:grid-cols-[7.5rem_minmax(0,1fr)] @max-4xl:gap-2"}`
-                      : `px-4 py-2.5 ${i === 0 ? "sticky left-0 max-w-44 bg-superficie sm:max-w-none" : ""}`}
+                      ? `min-w-0 @4xl:px-4 @4xl:py-2.5 ${c.acciones ? "@4xl:text-right" : i === 0 ? "@max-4xl:col-span-full @max-4xl:mb-1 @max-4xl:border-b @max-4xl:border-linea @max-4xl:pb-2.5 @max-4xl:text-base" : "@max-4xl:grid @max-4xl:grid-cols-[7.5rem_minmax(0,1fr)] @max-4xl:gap-2"}`
+                      : `px-4 py-2.5 ${i === 0 ? "sticky left-0 max-w-44 bg-superficie group-hover:bg-papel sm:max-w-none" : ""}`}
                   >
-                    {a && !c.acciones && <span aria-hidden className="text-gris @4xl:hidden">{c.titulo}</span>}
+                    {a && i > 0 && !c.acciones && <span aria-hidden className="text-gris @4xl:hidden">{c.titulo}</span>}
                     <div className="min-w-0 wrap-break-word">{c.celda(fila)}</div>
                   </td>
                 ))}

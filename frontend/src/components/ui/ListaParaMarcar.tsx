@@ -1,11 +1,10 @@
 "use client";
 
+import { llano } from "@/lib/textos";
 import { useId, useState, type ReactNode } from "react";
 import { Boton } from "./Boton";
 import { Buscador } from "./Buscador";
 import { Casilla } from "./Casilla";
-
-const simple = (texto: string) => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Marcar a varios de una lista corta, con buscador. Lo marcado se conserva al buscar otra cosa. */
 export function ListaParaMarcar<T>({ etiqueta, buscador, opciones, claveDe, textoDe, detalle, marcados, alCambiar, error, disabled }: {
@@ -23,8 +22,8 @@ export function ListaParaMarcar<T>({ etiqueta, buscador, opciones, claveDe, text
 }) {
   const id = useId();
   const [buscar, setBuscar] = useState("");
-  const palabras = simple(buscar).split(/\s+/).filter(Boolean);
-  const visibles = opciones.filter((o) => { const texto = simple(textoDe(o)); return palabras.every((p) => texto.includes(p)); });
+  const palabras = llano(buscar).split(/\s+/).filter(Boolean);
+  const visibles = opciones.filter((o) => { const texto = llano(textoDe(o)); return palabras.every((p) => texto.includes(p)); });
   const todos = visibles.length > 0 && visibles.every((o) => marcados.has(claveDe(o)));
 
   function marcar(cuales: T[], si: boolean) {
