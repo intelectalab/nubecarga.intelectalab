@@ -4,6 +4,7 @@ namespace App\Modulos\Viajes\Infraestructura;
 
 use App\Compartido\Http\Lista;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
+use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,6 +37,12 @@ final class ListaDeViajes
         return $consulta;
     }
 
+    /** La última guía del transportista que no se anuló. */
+    private static function suGuia(string $dato): Builder
+    {
+        return Guia::selectRaw($dato)->whereColumn('guia_remision.viaje_id', 'viaje.id')->where('tipo', 'TRANSPORTISTA')->where('estado', '<>', 'ANULADA')->orderByDesc('fecha_emision')->orderByDesc('id')->limit(1);
+    }
+
     public function uno(Usuario $actor, string $id): Viaje
     {
         return $this->todos($actor)->findOrFail($id);
@@ -48,6 +55,7 @@ final class ListaDeViajes
                 'solicitud_flete.numero AS solicitud_numero', 'cotizacion.numero AS cotizacion_numero', 'tipo_carga.nombre AS carga_nombre', 'autor.nombre AS autor', 'programador.nombre AS programador', 'tercero.razon_social AS tercero_nombre', 'tercero.contacto_nombre AS tercero_contacto', 'tercero.contacto_telefono AS tercero_telefono'])
             ->selectRaw("conductor.nombres || ' ' || conductor.apellidos AS conductor_nombre")
             ->selectRaw("origen.distrito || ', ' || origen.provincia || ', ' || origen.departamento AS origen_distrito, destino.distrito || ', ' || destino.provincia || ', ' || destino.departamento AS destino_distrito")
+            ->addSelect(['guia_estado' => self::suGuia('estado'), 'guia_emitida' => self::suGuia("serie || '-' || numero")])
             ->join('cliente', 'cliente.id', '=', 'viaje.cliente_id')->join('ruta', 'ruta.id', '=', 'viaje.ruta_id')->join('tipo_carga', 'tipo_carga.codigo', '=', 'viaje.tipo_carga')
             ->join('ubigeo AS origen', 'origen.codigo', '=', 'viaje.origen_ubigeo')->join('ubigeo AS destino', 'destino.codigo', '=', 'viaje.destino_ubigeo')
             ->leftJoin('vehiculo', 'vehiculo.id', '=', 'viaje.vehiculo_id')->leftJoin('remolque', 'remolque.id', '=', 'viaje.remolque_id')->leftJoin('conductor', 'conductor.id', '=', 'viaje.conductor_id')

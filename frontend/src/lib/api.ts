@@ -16,18 +16,18 @@ export class ErrorDeApi extends Error {
 const SIN_CONEXION = "No se pudo conectar con NubeCarga. Revise su internet y vuelva a intentar.";
 
 /** `datos` va como JSON, o como FormData si lleva un archivo. */
-type Opciones = { metodo?: "GET" | "POST" | "PUT" | "DELETE"; datos?: unknown };
+type Opciones = { metodo?: "GET" | "POST" | "PUT" | "DELETE"; datos?: unknown; /** Si se repite el envío con la misma, la API no lo hace dos veces. */ clave?: string };
 
 export type Meta = { pagina: number; paginas: number; por_pagina: number; total: number };
 
 
-async function llamar(ruta: string, { metodo = "GET", datos }: Opciones): Promise<Response> {
+async function llamar(ruta: string, { metodo = "GET", datos, clave }: Opciones): Promise<Response> {
   const conArchivo = datos instanceof FormData;
   let respuesta: Response;
   try {
     respuesta = await fetch(`/api/v1${ruta}`, {
       method: metodo,
-      headers: { Accept: "application/json", ...(conArchivo ? { "X-NubeCarga": "archivo" } : datos !== undefined && { "Content-Type": "application/json" }) },
+      headers: { Accept: "application/json", ...(conArchivo ? { "X-NubeCarga": "archivo" } : datos !== undefined && { "Content-Type": "application/json" }), ...(clave && { "Idempotency-Key": clave }) },
       body: datos === undefined || conArchivo ? datos : JSON.stringify(datos),
       cache: "no-store",
     });

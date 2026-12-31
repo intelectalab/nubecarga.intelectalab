@@ -42,6 +42,7 @@ final class Relato
         'tercero' => 'Transportista', 'costo_tercero' => 'Se le paga', 'comprobante' => 'Comprobante del transportista',
         'unidad' => 'Unidad', 'salida' => 'Salida', 'fin' => 'Fin estimado', 'peso' => 'Peso', 'fecha_requerida' => 'La necesita', 'origen' => 'Se recoge en', 'destino' => 'Se entrega en', 'flete' => 'Flete sin IGV', 'cotizacion' => 'Cotización', 'motivo' => 'Motivo',
         'paso' => 'Paso', 'incidencia' => 'Incidencia', 'que' => 'Qué fue', 'cuando' => 'Cuándo', 'lugar' => 'Dónde', 'odometro' => 'Odómetro', 'descripcion' => 'Detalle', 'retomo' => 'Retomó el viaje',
+        'remitente' => 'Envía', 'destinatario' => 'Recibe', 'bultos' => 'Bultos', 'prueba' => 'De prueba, sin validez', 'intento' => 'Intento', 'respuesta' => 'Respuesta',
         'guia' => 'Guía', 'guia_excepcion' => 'Sale sin guía porque', 'observacion' => 'Observación', 'responsable' => 'Por causa de', 'costo_total' => 'Costo',
         'logo' => 'Logo', 'correo' => 'Correo', 'condiciones' => 'Condiciones',
         'todas_las_sucursales' => 'Todas las sucursales', 'sucursales' => 'Sucursales',
@@ -49,7 +50,7 @@ final class Relato
         'filas' => 'Filas', 'permiso' => 'Necesitaba',
     ];
 
-    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'tarifa' => 'Tarifas', 'recargo' => 'Recargos', 'costo_km' => 'Costo por kilómetro', 'cotizacion' => 'Cotizaciones', 'viaje' => 'Órdenes de viaje', 'solicitud_flete' => 'Solicitudes de flete', 'tercero_transportista' => 'Transportistas contratados', 'datos_documento' => 'Datos del documento', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
+    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'tarifa' => 'Tarifas', 'recargo' => 'Recargos', 'costo_km' => 'Costo por kilómetro', 'cotizacion' => 'Cotizaciones', 'viaje' => 'Órdenes de viaje', 'solicitud_flete' => 'Solicitudes de flete', 'guia_remision' => 'Guías de remisión', 'tercero_transportista' => 'Transportistas contratados', 'datos_documento' => 'Datos del documento', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
 
     private const ESTADOS = ['INVITADO' => 'Invitado', 'ACTIVO' => 'Activo', 'SUSPENDIDO' => 'Suspendido', 'INACTIVO' => 'Inactivo'];
 
@@ -120,6 +121,7 @@ final class Relato
             $e->entidad === 'costo_km' && $e->entidad_id !== null => 'Costo por km de '.(($e->valores_despues ?? $e->valores_antes)['nombre'] ?? 'otra unidad'),
             $e->entidad === 'cotizacion' && $e->entidad_id !== null => $e->accion === 'DESCARTO_COTIZACION' ? 'Borrador de cotización' : 'Cotización '.($e->valores_despues['nombre'] ?? ''),
             $e->entidad === 'viaje' && $e->entidad_id !== null => ($e->valores_despues ?? $e->valores_antes)['nombre'] ?? 'Orden de viaje',
+            $e->entidad === 'guia_remision' && $e->entidad_id !== null => 'Guía de la '.mb_strtolower($e->valores_despues['nombre'] ?? 'orden'),
             $e->entidad === 'solicitud_flete' && $e->entidad_id !== null => 'Solicitud '.(($e->valores_despues ?? $e->valores_antes)['nombre'] ?? ''),
             in_array($e->entidad, ['vehiculo', 'remolque'], true) && $e->entidad_id !== null => $this->placas[$e->entidad_id] ??= $this->placa($e->entidad, $e->entidad_id),
             $e->entidad === 'documento_adjunto' && $e->entidad_id !== null => $this->documento($e->valores_despues ?? $e->valores_antes ?? []),

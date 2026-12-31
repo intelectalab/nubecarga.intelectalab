@@ -11,9 +11,10 @@ import { soles, valorDe } from "../tarifario/conceptos";
 import { Renglon, Resultado } from "../tarifario/Resultado";
 import { CAMPOS_DE_CARGA, cargaInicial, conLoGuardado, envioDeCarga, esDePeso, faltaDeCarga, malEscritos, type DatosDeCarga } from "./carga";
 import { CamposDeCarga } from "./CamposDeCarga";
+import { CamposDeLaGuia, envioDeLaGuia, guiaInicial, malDeLaGuia, type DatosDeLaGuia } from "./CamposDeLaGuia";
 import { aLocal, kilos, type FichaSolicitud, type FichaViaje, type Opciones, type Propuesta, type Revision, type Unidad } from "./tipos";
 
-type Datos = DatosDeCarga & { salida: string; fin: string; vehiculo_id: string; remolque_id: string; conductor_id: string; modalidad: string; tercero_id: string; unidad_tercero: string; costo: string; vacio: boolean; precio: string; marcados: string[]; horas: string };
+type Datos = DatosDeCarga & DatosDeLaGuia & { salida: string; fin: string; vehiculo_id: string; remolque_id: string; conductor_id: string; modalidad: string; tercero_id: string; unidad_tercero: string; costo: string; vacio: boolean; precio: string; marcados: string[]; horas: string };
 type Errores = Partial<Record<keyof Datos, string>>;
 
 /** Nombre del dato en la API, cuando no es el mismo del formulario. */
@@ -41,7 +42,7 @@ function preparar(opciones: Opciones, v?: FichaViaje, s?: FichaSolicitud, p?: Pr
   const nueva = p && `${p.dia}T${salida.slice(11) || "08:00"}`;
   const finNuevo = nueva && salida && fin ? aLocal(new Date(Date.parse(`${nueva}Z`) + Date.parse(`${fin}Z`) - Date.parse(`${salida}Z`) + 5 * 3_600_000).toISOString()) : fin;
   return {
-    ...carga, salida: nueva ?? salida, fin: nueva ? finNuevo : fin,
+    ...carga, ...guiaInicial(v), salida: nueva ?? salida, fin: nueva ? finNuevo : fin,
     vehiculo_id: si(p?.unidad ?? v?.vehiculo_id, opciones.vehiculos), remolque_id: si(v?.remolque_id, opciones.remolques), conductor_id: si(v?.conductor_id, opciones.conductores),
     modalidad: v?.es_de_tercero && !p ? TERCERO : "PROPIO", tercero_id: si(v?.tercero_id, opciones.terceros), unidad_tercero: v?.es_de_tercero ? v.configuracion ?? "" : "", costo: v?.costo_tercero ? String(v.costo_tercero / 100) : "",
     vacio: v?.vuelve_vacio ?? false, precio: v?.precio_manual ? String(v.precio_manual / 100) : "",
@@ -78,6 +79,7 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
     costo: deTercero && (costo === null || (costo ?? 0) > 100_000_000) ? "Escriba cuánto se le paga en soles, por ejemplo 4,100." : undefined,
     horas: porHora && horas === null ? "Entre 1 y 999, en números enteros." : undefined,
   };
+  const malGuia = malDeLaGuia(datos, datos.medida);
   const envio = {
     ...envioDeCarga(datos, opciones), salida: datos.salida || null, fin: datos.fin || null, modalidad_servicio: datos.modalidad,
     ...(deTercero ? { tercero_id: datos.tercero_id || null, unidad_tercero: datos.unidad_tercero || null, costo_tercero_centimos: costo ?? null } : { vehiculo_id: datos.vehiculo_id || null, remolque_id: datos.remolque_id || null, conductor_id: datos.conductor_id || null, vuelve_vacio: datos.vacio }),
@@ -121,7 +123,7 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
 
   function completo(paraProgramar: boolean): boolean {
     const nuevos: Errores = {
-      ...mal, ...faltaDeCarga(datos, opciones),
+      ...mal, ...malGuia, ...faltaDeCarga(datos, opciones),
       ...(paraProgramar && {
         ...(!datos.origen_direccion.trim() && { origen_direccion: "Escriba dónde se recoge." }),
         ...(!datos.destino_direccion.trim() && { destino_direccion: "Escriba dónde se entrega." }),
@@ -147,7 +149,7 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
     if (!completo(programar)) return;
     setOcupado(programar ? "programar" : "borrador");
     try {
-      const v = await pedir<{ id: string; numero: number | null }>(guardado ? `/viajes/${guardado.id}` : "/viajes", { metodo: guardado ? "PUT" : "POST", datos: { ...envio, programar, subtotal_centimos: r?.precio.subtotal ?? null } });
+      const v = await pedir<{ id: string; numero: number | null }>(guardado ? `/viajes/${guardado.id}` : "/viajes", { metodo: guardado ? "PUT" : "POST", datos: { ...envio, ...envioDeLaGuia(datos, datos.medida), programar, subtotal_centimos: r?.precio.subtotal ?? null } });
       setSinGuardar(false);
       setOcupado(undefined);
       alGuardar(v, programar);
@@ -211,6 +213,7 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
             </>}
           </div>
         </Tarjeta>
+        <CamposDeLaGuia datos={datos} medida={datos.medida} cantidad={datos.cantidad} errores={{ ...(malGuia.bultos && { bultos: malGuia.bultos }), ...errores }} ocupado={Boolean(ocupado)} cambiar={cambiar} />
         {!cotizacion && (
           <Tarjeta>
             <h3 className="border-b border-linea px-4 py-3 font-bold text-azul">Precio y recargos</h3>

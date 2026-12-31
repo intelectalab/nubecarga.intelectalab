@@ -4,6 +4,8 @@ namespace App\Modulos\Viajes\Infraestructura;
 
 use App\Modulos\Auditoria\Aplicacion\Relato;
 use App\Modulos\Auditoria\Infraestructura\Evento;
+use App\Modulos\Guias\Dominio\EstadoDeGuia;
+use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Maestros\Infraestructura\ListaDeConductores;
 use App\Modulos\Viajes\Dominio\EstadoDeViaje;
 use App\Modulos\Viajes\Dominio\RequisitosDelConductor;
@@ -32,6 +34,8 @@ final class LecturaDeSeguimiento
             TipoDeHito::Salida => $tramos->get(1)?->odometro_inicial, TipoDeHito::Descargado => $tramos->get(1)?->odometro_final, TipoDeHito::Regreso => $tramos->get(2)?->odometro_final, default => null,
         };
 
+        $emitida = Guia::where('viaje_id', $v->id)->where('tipo', 'TRANSPORTISTA')->where('estado', '<>', 'ANULADA')->orderByDesc('fecha_emision')->orderByDesc('id')->first();
+
         return [
             'pasos' => array_map(fn (TipoDeHito $t) => [
                 'tipo' => $t->value, 'nombre' => $t->nombre(), 'lleva_odometro' => $t->llevaOdometro() && ! $v->esDeTercero(),
@@ -39,13 +43,13 @@ final class LecturaDeSeguimiento
                     'fecha' => $h->fecha_hora->toIso8601String(), 'ubicacion' => $h->ubicacion, 'observacion' => $h->observacion, 'odometro' => $lectura($t), 'autor' => $h->autor->nombre,
                 ],
             ], TipoDeHito::delViaje($v->vuelve_vacio)),
-            'guia' => ['numero' => $v->guia_numero, 'excepcion' => $v->guia_excepcion],
+            'guia' => ['numero' => $v->guia_numero, 'excepcion' => $v->guia_excepcion, 'emitida' => $emitida === null ? null : ['numero' => $emitida->nombre(), 'estado' => $emitida->estado->value, 'prueba' => $emitida->prueba, 'vigente' => $emitida->estado->vigente()]],
             'kilometros' => $tramos->sortKeys()->filter(fn (Tramo $t) => $t->odometro_inicial !== null && $t->odometro_final !== null)->map(fn (Tramo $t) => [
                 'vacio' => $t->estado_carga === 'VACIO', 'km' => $t->odometro_final - $t->odometro_inicial, 'confiable' => $t->incluir_en_indicadores,
             ])->values()->all(),
             'conductores' => $asignaciones->count() < 2 ? [] : $asignaciones->map(fn (AsignacionDeViaje $a) => ['nombre' => $this->conductores->buscar($a->conductor_id)->nombreCompleto(), 'desde' => $a->desde->toIso8601String()])->all(),
             'incidencias' => $incidencias->map($this->incidencia(...))->all(),
-            'avisos' => $this->avisos($v, $tramos->get(1), $asignaciones->count() > 1, $ocupa),
+            'avisos' => $this->avisos($v, $tramos->get(1), $asignaciones->count() > 1, $ocupa, $emitida),
             'anulacion' => $v->estado !== EstadoDeViaje::Anulado ? null : ['motivo' => $v->motivo_anulacion, 'fecha' => $v->anulado_en->toIso8601String(), 'autor' => DB::table('usuario')->where('id', $v->anulado_por)->value('nombre')],
             'historial' => $this->historial($v, $veCosto),
             'puede' => [
@@ -67,7 +71,7 @@ final class LecturaDeSeguimiento
     }
 
     /** @return list<string> */
-    private function avisos(Viaje $v, ?Tramo $ida, bool $cambioConductor, bool $ocupa): array
+    private function avisos(Viaje $v, ?Tramo $ida, bool $cambioConductor, bool $ocupa, ?Guia $emitida): array
     {
         $avisos = [];
         if ($ocupa) {
@@ -89,7 +93,14 @@ final class LecturaDeSeguimiento
             }
         }
         if ($v->guia_excepcion !== null) {
-            $avisos[] = "Salió sin guía de remisión. Motivo: {$v->guia_excepcion}";
+            $avisos[] = match ($emitida?->estado) {
+                EstadoDeGuia::Aceptada => "Salió antes de que SUNAT aceptara la guía {$emitida->nombre()}; ya está aceptada. Motivo: {$v->guia_excepcion}",
+                EstadoDeGuia::Pendiente => "Salió con la guía en espera: SUNAT todavía no la acepta y no ampara el traslado. Motivo: {$v->guia_excepcion}",
+                EstadoDeGuia::Rechazada => "Salió con la guía en espera y después fue rechazada: el traslado no tiene guía. Motivo: {$v->guia_excepcion}",
+                default => "Salió sin guía de remisión. Motivo: {$v->guia_excepcion}",
+            };
+        } elseif ($v->estado === EstadoDeViaje::Programado && $emitida?->estado === EstadoDeGuia::Rechazada) {
+            $avisos[] = "La guía {$emitida->nombre()} fue rechazada. Revise el motivo, corrija la orden y emita otra.";
         }
         if ($ida?->motivo_exclusion === 'KM_FUERA_DE_RANGO') {
             $avisos[] = 'El odómetro marca '.number_format($ida->odometro_final - $ida->odometro_inicial).' km y la ruta tiene '.number_format($v->km).' km. Revise las lecturas: con esa diferencia el viaje no entra en los indicadores.';
@@ -116,7 +127,9 @@ final class LecturaDeSeguimiento
     /** Lo último primero. Quién abrió un archivo queda solo en Auditoría. */
     private function historial(Viaje $v, bool $veCosto): array
     {
-        return Evento::with('usuario')->where('entidad', 'viaje')->where('entidad_id', $v->id)->where('accion', '<>', 'ABRIO_EVIDENCIA')->orderByDesc('fecha_hora')->orderByDesc('id')->limit(100)->get()
+        return Evento::with('usuario')->where(fn ($c) => $c->where(fn ($c) => $c->where('entidad', 'viaje')->where('entidad_id', $v->id))
+            ->orWhere(fn ($c) => $c->where('entidad', 'guia_remision')->whereIn('entidad_id', Guia::where('viaje_id', $v->id)->select('id'))))
+            ->whereNotIn('accion', ['ABRIO_EVIDENCIA', 'GUIA_SIN_RESPUESTA'])->orderByDesc('fecha_hora')->orderByDesc('id')->limit(100)->get()
             ->map(function (Evento $e) use ($veCosto): array {
                 // En la ficha ya se sabe de qué orden se habla.
                 foreach (['valores_antes', 'valores_despues'] as $lado) {

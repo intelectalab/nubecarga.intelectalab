@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Compartido\Tenencia\ContextoTenant;
+use App\Modulos\Guias\Aplicacion\EmisorDeGuias;
+use App\Modulos\Guias\Infraestructura\EmisorSimulado;
+use App\Modulos\Guias\Infraestructura\SinEmisor;
 use App\Modulos\Sistema\Aplicacion\RevisorDeServicios;
 use App\Modulos\Sistema\Infraestructura\RevisorDeServiciosReal;
 use Illuminate\Database\Events\ConnectionEstablished;
@@ -18,6 +21,8 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(ContextoTenant::class);
         $this->app->bind(RevisorDeServicios::class, RevisorDeServiciosReal::class);
+        // El simulado nunca en producción: ahí una guía sin validez detiene un camión.
+        $this->app->bind(EmisorDeGuias::class, fn ($app) => $app->make(config('guias.emisor') === 'simulado' && ! $app->isProduction() ? EmisorSimulado::class : SinEmisor::class));
     }
 
     public function boot(): void

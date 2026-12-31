@@ -120,7 +120,7 @@ class SeguimientoDeViajeTest extends CasoConBase
         $this->paso($id, 'SALIDA', '2027-03-11T05:30', $sinGuia)->assertOk();
         $this->paso($id, 'SALIDA', '2027-03-11T05:30', ['guia_excepcion' => 'Otro'] + $sinGuia)->assertForbidden();
         $this->paso($id, 'SALIDA', '2027-03-11T05:30')->assertOk(); // Ya llegó la guía.
-        $this->pedir('GET', "/viajes/{$id}/seguimiento")->assertJsonPath('data.guia', ['numero' => 'V001-123', 'excepcion' => null]);
+        $this->pedir('GET', "/viajes/{$id}/seguimiento")->assertJsonPath('data.guia', ['numero' => 'V001-123', 'excepcion' => null, 'emitida' => null]);
     }
 
     #[Test]

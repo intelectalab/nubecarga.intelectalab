@@ -5,6 +5,9 @@ namespace App\Modulos\Viajes\Aplicacion;
 use App\Compartido\Auditoria\Auditoria;
 use App\Compartido\Http\ErrorDeNegocio;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
+use App\Modulos\Guias\Aplicacion\EmisionDeGuias;
+use App\Modulos\Guias\Dominio\EstadoDeGuia;
+use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Maestros\Infraestructura\Modelos\Conductor;
 use App\Modulos\Viajes\Dominio\EstadoDeViaje;
 use App\Modulos\Viajes\Dominio\Odometro;
@@ -46,6 +49,7 @@ final class SeguimientoDeViaje
 
             $antes = $anterior === null ? null : $this->foto($v, $anterior, $this->lectura($v, $tipo));
             if ($tipo === TipoDeHito::Salida) {
+                $datos = $this->conSuGuia($v, $datos, $anterior === null);
                 if (($datos['guia_numero'] === null) === ($datos['guia_excepcion'] === null)) {
                     throw new ErrorDeNegocio('FALTA_LA_GUIA', 'Escriba el número de la guía de remisión, o por qué sale sin ella.', 422, 'guia_numero');
                 }
@@ -76,6 +80,29 @@ final class SeguimientoDeViaje
                 $this->auditoria->registrar($antes === null ? 'REGISTRO_PASO' : 'MODIFICO', 'viaje', $v->id, $actor->id, $antes, $antes === null ? array_filter($foto, fn ($x) => $x !== null) : $foto, $request);
             }
         }, self::CHOCA);
+    }
+
+    /**
+     * Si la guía se emitió desde aquí, su número lo pone el sistema. En espera no ampara el traslado: solo sale con un motivo.
+     * Después de salir, lo que se anotó entonces se conserva; solo se corrige el motivo.
+     */
+    private function conSuGuia(Viaje $v, array $datos, bool $sale): array
+    {
+        $guia = Guia::vigenteDe($v->id);
+        if ($guia === null) {
+            return $datos;
+        }
+        if (! $sale) {
+            return ['guia_numero' => $v->guia_numero, 'guia_excepcion' => $v->guia_numero === null ? $datos['guia_excepcion'] ?? $v->guia_excepcion : null] + $datos;
+        }
+        if ($guia->estado === EstadoDeGuia::Aceptada) {
+            return ['guia_numero' => $guia->nombre(), 'guia_excepcion' => null] + $datos;
+        }
+        if ($datos['guia_excepcion'] === null) {
+            throw new ErrorDeNegocio('GUIA_EN_ESPERA', 'La guía todavía no tiene respuesta de SUNAT. Espere a que la acepte o, si tiene permiso, registre por qué sale sin ella.', 409, 'guia_excepcion');
+        }
+
+        return ['guia_numero' => null] + $datos;
     }
 
     /** Se cierra la asignación de quien iba y se abre la de quien sigue. Queda como incidencia ya cerrada. */
@@ -155,6 +182,7 @@ final class SeguimientoDeViaje
             if ($v->estado !== EstadoDeViaje::Programado) {
                 throw new ErrorDeNegocio('ESTADO_NO_PERMITE', "La {$v->nombre()} está en «{$v->estado->nombre()}». Solo se anula una orden programada que todavía no sale.", 409);
             }
+            EmisionDeGuias::exigirSinGuia($v, 'anular');
             $v->forceFill(['estado' => EstadoDeViaje::Anulado, 'motivo_anulacion' => $motivo, 'anulado_por' => $actor->id, 'anulado_en' => now()])->save();
             AsignacionDeViaje::where('viaje_id', $v->id)->update(['activa' => false]);
             if ($v->solicitud_id !== null) {

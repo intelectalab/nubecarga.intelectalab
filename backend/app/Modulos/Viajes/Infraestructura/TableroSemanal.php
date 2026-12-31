@@ -5,6 +5,7 @@ namespace App\Modulos\Viajes\Infraestructura;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use App\Modulos\Documentos\Dominio\TipoDeDocumento;
 use App\Modulos\Documentos\Infraestructura\DocumentoAdjunto;
+use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Maestros\Dominio\Placa;
 use App\Modulos\Maestros\Infraestructura\ListaDeConductores;
 use App\Modulos\Maestros\Infraestructura\Modelos\Conductor;
@@ -102,7 +103,7 @@ final class TableroSemanal
         }
         $programado = $v->estado === EstadoDeViaje::Programado;
         $avisos = [];
-        if ($programado && $v->fecha_programada->setTimezone('America/Lima')->toDateString() <= $ahora->toDateString()) {
+        if ($programado && $v->guia_estado !== 'ACEPTADA' && $v->fecha_programada->setTimezone('America/Lima')->toDateString() <= $ahora->toDateString()) {
             $avisos[] = $v->fecha_programada < $ahora ? 'Debía salir y no tiene guía' : 'Sale hoy, sin guía';
         }
         if ($v->estado->vaEnCamino() && $v->fecha_fin_estimada < $ahora) {
@@ -121,7 +122,7 @@ final class TableroSemanal
         return ['viaje' => [
             'id' => $v->id, 'numero' => $v->numero, 'estado' => $v->estado->value, 'cliente' => $v->cliente_nombre, 'ruta' => $v->ruta_nombre, 'carreta' => $v->remolque_placa ? Placa::mostrar($v->remolque_placa) : null,
             'conductor' => $v->conductor_nombre, 'vehiculo_id' => $v->vehiculo_id, 'remolque_id' => $v->remolque_id, 'conductor_id' => $v->conductor_id,
-            'salida' => $v->fecha_programada->toIso8601String(), 'fin' => $v->fecha_fin_estimada->toIso8601String(), 'subtotal' => $v->subtotal_centimos, 'avisos' => $avisos, 'se_mueve' => $programado && ! $v->esDeTercero(),
+            'salida' => $v->fecha_programada->toIso8601String(), 'fin' => $v->fecha_fin_estimada->toIso8601String(), 'subtotal' => $v->subtotal_centimos, 'avisos' => $avisos, 'se_mueve' => $programado && ! $v->esDeTercero() && ! in_array($v->guia_estado, ['PENDIENTE_ENVIO', 'ACEPTADA'], true),
         ]] + $barra;
     }
 
@@ -190,7 +191,7 @@ final class TableroSemanal
 
         return [
             'unidades' => Vehiculo::where('estado', 'ACTIVO')->count(), 'libres' => Vehiculo::where('estado', 'ACTIVO')->whereNotIn('id', $ocupadas)->count(),
-            'salen' => $hoySalen()->count(), 'salen_sin_guia' => $hoySalen()->whereNull('viaje.guia_numero')->count(),
+            'salen' => $hoySalen()->count(), 'salen_sin_guia' => $hoySalen()->whereNull('viaje.guia_numero')->whereNotIn('viaje.id', Guia::select('viaje_id')->where('estado', 'ACEPTADA'))->count(),
         ];
     }
 }

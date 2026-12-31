@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
-import { AreaDeTexto, Campo, Casilla, Selector } from "@/components/ui";
+import { AreaDeTexto, Aviso, Campo, Casilla, Selector } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
 import { aLocal, type FichaViaje } from "../tipos";
@@ -16,7 +16,13 @@ export function VentanaDePaso({ v, paso, guia, alCerrar, alTerminar }: DeVentana
   const { puede } = useSesion();
   const h = paso.hecho;
   const esSalida = paso.tipo === "SALIDA";
-  const [sinGuia, setSinGuia] = useState(guia.excepcion !== null);
+  // Emitida desde aquí, el número lo pone el sistema. En espera, solo sale con un motivo.
+  const emitida = guia.emitida?.vigente ? guia.emitida : undefined;
+  const conNumero = emitida ? (h ? guia.numero : emitida.estado === "ACEPTADA" ? emitida.numero : null) : null;
+  const espera = Boolean(emitida) && !conNumero;
+  const [marcada, setSinGuia] = useState(guia.excepcion !== null);
+  const sinGuia = espera || (marcada && !conNumero);
+  const bloqueada = esSalida && !h && espera && !puede("EMITIR_GRE");
   const f = useVentana(() => ({ fecha: h ? aLocal(h.fecha) : ahora(), ubicacion: h?.ubicacion ?? "", odometro: h?.odometro?.toString() ?? "", observacion: h?.observacion ?? "", guia_numero: guia.numero ?? "", guia_excepcion: guia.excepcion ?? "" }));
   const { datos } = f;
   const odometro = datos.odometro.replace(/[\s,]/g, "");
@@ -26,25 +32,26 @@ export function VentanaDePaso({ v, paso, guia, alCerrar, alTerminar }: DeVentana
     faltan: {
       fecha: !datos.fecha && "Elija el día y la hora en que ocurrió.",
       odometro: paso.lleva_odometro && odometro !== "" && !/^\d{1,7}$/.test(odometro) && "Escriba los kilómetros en números enteros, por ejemplo 412,350.",
-      guia_numero: esSalida && !sinGuia && !/^[A-Za-z0-9]{4}-\d{1,8}$/.test(datos.guia_numero.trim()) && "Escriba la serie y el número, por ejemplo V001-1234.",
+      guia_numero: esSalida && !sinGuia && !conNumero && !/^[A-Za-z0-9]{4}-\d{1,8}$/.test(datos.guia_numero.trim()) && "Escriba la serie y el número, por ejemplo V001-1234.",
       guia_excepcion: esSalida && sinGuia && !datos.guia_excepcion.trim() && "Escriba por qué sale sin guía.",
     },
     envio: {
       fecha: datos.fecha, ubicacion: datos.ubicacion.trim() || null, observacion: datos.observacion.trim() || null, odometro: paso.lleva_odometro && odometro ? Number(odometro) : null,
-      guia_numero: esSalida && !sinGuia ? datos.guia_numero.trim() : null, guia_excepcion: esSalida && sinGuia ? datos.guia_excepcion.trim() : null,
+      guia_numero: esSalida && !sinGuia ? conNumero ?? datos.guia_numero.trim() : null, guia_excepcion: esSalida && sinGuia ? datos.guia_excepcion.trim() : null,
     },
     alTerminar: () => alTerminar(h ? `Se corrigió: ${paso.nombre.toLowerCase()}.` : esSalida ? `La orden ${v.numero} está en ruta.` : `Se registró: ${paso.nombre.toLowerCase()}.`),
   });
 
   return (
-    <Ventana titulo={h ? `Corregir: ${paso.nombre.toLowerCase()}` : `Registrar ${paso.nombre.toLowerCase()}`} accion={h ? "Guardar cambios" : "Registrar"} enCurso="Guardando…" alEnviar={enviar} alCerrar={alCerrar} falla={f.falla} enviando={f.enviando}>
+    <Ventana titulo={h ? `Corregir: ${paso.nombre.toLowerCase()}` : `Registrar ${paso.nombre.toLowerCase()}`} accion={h ? "Guardar cambios" : "Registrar"} enCurso="Guardando…" bloqueada={bloqueada} alEnviar={enviar} alCerrar={alCerrar} falla={f.falla} enviando={f.enviando}>
       <Campo autoFocus type="datetime-local" etiqueta="Cuándo ocurrió" {...f.campo("fecha")} />
       {esSalida && (
         <div className="grid grid-cols-1 gap-3 rounded border border-linea bg-papel p-4">
-          {sinGuia
+          {espera && !h && <Aviso tono="alerta" titulo="La guía está en espera de respuesta">{bloqueada ? "La unidad no puede salir hasta que SUNAT la acepte. Quien puede emitir guías puede registrar por qué sale sin ella." : "Todavía no ampara el traslado. Lo recomendable es esperar; si la unidad sale igual, escriba el motivo."}</Aviso>}
+          {conNumero ? <p>Sale con la guía <strong className="tabular-nums">{conNumero}</strong>, ya aceptada.{emitida?.prueba && <span className="block text-sm text-alerta-texto">Es de prueba: no tiene validez.</span>}</p> : bloqueada ? null : sinGuia
             ? <AreaDeTexto etiqueta="Por qué sale sin guía" rows={2} maxLength={300} {...f.campo("guia_excepcion")} ayuda="Queda en el historial con su nombre." />
-            : <Campo etiqueta="Guía de remisión" placeholder="V001-1234" autoComplete="off" maxLength={13} {...f.campo("guia_numero")} ayuda="La que ya emitió fuera de NubeCarga." />}
-          {(puede("EMITIR_GRE") || sinGuia) && <Casilla checked={sinGuia} disabled={f.enviando} onChange={(e) => setSinGuia(e.target.checked)}>Este traslado sale sin guía</Casilla>}
+            : <Campo etiqueta="Guía de remisión" placeholder="V001-1234" autoComplete="off" maxLength={13} {...f.campo("guia_numero")} ayuda={v.es_de_tercero ? "La que emitió el transportista contratado." : "Solo si la emitió en otro sistema. Si no, cierre esta ventana y emítala desde la orden."} />}
+          {!emitida && (puede("EMITIR_GRE") || sinGuia) && <Casilla checked={sinGuia} disabled={f.enviando} onChange={(e) => setSinGuia(e.target.checked)}>Este traslado sale sin guía</Casilla>}
         </div>
       )}
       {paso.lleva_odometro && <Campo etiqueta="Odómetro (opcional)" inputMode="numeric" placeholder="412,350" autoComplete="off" {...f.campo("odometro")} ayuda="Kilómetros que marca el tablero. Con la salida y la descarga se sabe cuánto recorrió." />}

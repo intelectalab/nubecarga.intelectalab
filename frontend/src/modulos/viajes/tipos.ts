@@ -43,7 +43,7 @@ export type Viaje = {
   declarado: string | null;
   peso_kg: number | null;
   subtotal: number | null;
-  /** «V001-1234», «Sin guía» o «Sin emitir». */
+  /** Su número, o «Sin guía», «Sin emitir», «En espera» o «Rechazada». */
   guia: string | null;
   salida: string | null;
   fuera_de_tarifario: boolean;
@@ -73,6 +73,10 @@ export type FichaViaje = Viaje & CargaGuardada & {
   precio_manual: number | null;
   solo_flete: number | null;
   recargos: { tipo: string; nombre: string; horas: number | null; monto: number }[];
+  /** Para la guía. «OTRO» lleva su documento y su nombre. */
+  remitente: "CLIENTE" | "OTRO"; remitente_tipo_documento: string | null; remitente_numero_documento: string | null; remitente_nombre: string | null;
+  destinatario: "CLIENTE" | "OTRO" | null; destinatario_tipo_documento: string | null; destinatario_numero_documento: string | null; destinatario_nombre: string | null;
+  bultos: number | null;
   se_edita: boolean;
   autor: string; creada: string; programador: string | null; programada: string | null;
 };

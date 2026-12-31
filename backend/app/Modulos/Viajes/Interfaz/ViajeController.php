@@ -210,21 +210,23 @@ final class ViajeController
             'recargos' => ['nullable', 'array', 'max:20'],
             'recargos.*.tipo' => ['required', 'string', 'distinct', Rule::in(array_keys($this->catalogo->recargos()))],
             'recargos.*.horas' => ['nullable', 'integer', 'between:1,999'],
-        ], CargaRecibida::MENSAJES + [
+        ] + PartesRecibidas::reglas(), CargaRecibida::MENSAJES + PartesRecibidas::MENSAJES + [
             'salida.*' => 'Elija el día y la hora de salida, dentro de los próximos dos años.',
             'fin.*' => 'Elija el día y la hora en que termina.',
             'unidad_tercero.*' => 'Elija el tipo de unidad de la lista.',
             'costo_tercero_centimos.*' => TerceroController::COSTO_MAL,
             'precio_centimos.*' => 'Escriba el precio en soles, entre 0.01 y 1,000,000.',
             'recargos.*.horas.*' => 'Escriba las horas en números enteros, entre 1 y 999.',
-        ], CargaRecibida::NOMBRES);
+        ], CargaRecibida::NOMBRES + PartesRecibidas::NOMBRES);
 
         // Lo que no es de su modalidad se deja vacío, aunque la pantalla lo haya enviado.
         $esDeTercero = ($datos['modalidad_servicio'] ?? 'PROPIO') === 'TERCERIZADO';
         $propio = fn (string $campo) => $esDeTercero ? null : $datos[$campo] ?? null;
         $ajeno = fn (string $campo) => $esDeTercero ? $datos[$campo] ?? null : null;
 
-        return CargaRecibida::ordenar($datos) + [
+        $carga = CargaRecibida::ordenar($datos);
+
+        return $carga + PartesRecibidas::ordenar($datos, $carga) + [
             'modalidad_servicio' => $esDeTercero ? 'TERCERIZADO' : 'PROPIO', 'tercero_id' => $ajeno('tercero_id'), 'unidad_tercero' => $ajeno('unidad_tercero'),
             'costo_tercero_centimos' => ($costo = $ajeno('costo_tercero_centimos')) === null ? null : (int) $costo,
             'vuelve_vacio' => (bool) $propio('vuelve_vacio'),
@@ -255,7 +257,10 @@ final class ViajeController
     {
         return $v->guia_numero ?? match (true) {
             $v->numero === null, $v->estado === EstadoDeViaje::Anulado => null,
+            $v->guia_estado === 'ACEPTADA' => $v->guia_emitida,
             $v->guia_excepcion !== null => 'Sin guía',
+            $v->guia_estado === 'PENDIENTE_ENVIO' => 'En espera',
+            $v->guia_estado === 'RECHAZADA' => 'Rechazada',
             default => 'Sin emitir',
         };
     }

@@ -7,6 +7,7 @@ use App\Compartido\Dinero;
 use App\Compartido\Http\ErrorDeNegocio;
 use App\Compartido\Tenencia\ContextoTenant;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
+use App\Modulos\Guias\Aplicacion\EmisionDeGuias;
 use App\Modulos\Maestros\Dominio\Placa;
 use App\Modulos\Maestros\Infraestructura\Modelos\Cliente;
 use App\Modulos\Maestros\Infraestructura\Modelos\Conductor;
@@ -89,6 +90,7 @@ final class GestionDeViajes
         if ($v->estado !== EstadoDeViaje::Programado || $v->esDeTercero()) {
             throw new ErrorDeNegocio('ESTADO_NO_PERMITE', $v->esDeTercero() ? "La {$v->nombre()} la hace otro transportista. Cámbiela desde su ficha." : "La {$v->nombre()} está en «{$v->estado->nombre()}» y ya no se puede mover.", 409);
         }
+        EmisionDeGuias::exigirSinGuia($v, 'mover');
 
         return $v->paraRevisar($cambio + ['fecha_fin_estimada' => $cambio['fecha_programada']->addSeconds((int) $v->fecha_programada->diffInSeconds($v->fecha_fin_estimada))]);
     }
@@ -100,6 +102,7 @@ final class GestionDeViajes
         if (! $v->estado->seEdita()) {
             throw new ErrorDeNegocio('ESTADO_NO_PERMITE', "La {$v->nombre()} está en «{$v->estado->nombre()}» y ya no se puede cambiar.", 409);
         }
+        EmisionDeGuias::exigirSinGuia($v, 'cambiar');
         $yaProgramado = $v->estado === EstadoDeViaje::Programado;
         $programar = $programar || $yaProgramado; // Corregir uno programado exige lo mismo que programarlo.
         $antes = $yaProgramado ? $this->foto($v) : null;
@@ -227,6 +230,7 @@ final class GestionDeViajes
                 : ['unidad' => $placas === [] ? null : implode(' + ', array_map(Placa::mostrar(...), $placas)), 'conductor' => $v->conductor_id ? Conductor::withTrashed()->find($v->conductor_id)?->nombreCompleto() : null]),
             'salida' => $v->fecha_programada ? Disponibilidad::hora($v->fecha_programada) : null, 'fin' => $v->fecha_fin_estimada ? Disponibilidad::hora($v->fecha_fin_estimada) : null,
             'tipo_carga' => $v->tipo_carga, 'peso' => $v->peso_canonico_kg, 'origen' => $v->origen_direccion, 'destino' => $v->destino_direccion, 'flete' => $v->subtotal_centimos,
+            'remitente' => $v->parte('remitente'), 'destinatario' => $v->parte('destinatario'), 'bultos' => $v->bultos,
         ];
     }
 }

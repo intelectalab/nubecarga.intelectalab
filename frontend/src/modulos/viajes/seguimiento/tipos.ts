@@ -1,3 +1,5 @@
+import type { GuiaEmitida } from "../../guias/tipos";
+
 export type TipoDePaso = "SALIDA" | "LLEGADA_CARGA" | "CARGADO" | "LLEGADA_DESCARGA" | "DESCARGADO" | "REGRESO";
 export type Paso = {
   tipo: TipoDePaso; nombre: string; lleva_odometro: boolean;
@@ -22,7 +24,7 @@ export type Incidencia = {
 
 export type Seguimiento = {
   pasos: Paso[];
-  guia: { numero: string | null; excepcion: string | null };
+  guia: { numero: string | null; excepcion: string | null; /** Desde NubeCarga. */ emitida: GuiaEmitida | null };
   kilometros: { vacio: boolean; km: number; confiable: boolean }[];
   /** Solo si hubo cambio de conductor en ruta. */
   conductores: { nombre: string; desde: string }[];

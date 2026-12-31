@@ -10,6 +10,7 @@ import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
+import { TarjetaDeGuia } from "@/modulos/guias/TarjetaDeGuia";
 import { soles } from "../tarifario/conceptos";
 import { Renglon } from "../tarifario/Resultado";
 import { ConPermiso } from "./ConPermiso";
@@ -60,6 +61,8 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
   const borrador = v?.estado === "BORRADOR";
   const placas = v && placasDe(v);
   const s = abierto?.s;
+  // Con la guía en espera o aceptada, la orden debe seguir diciendo lo mismo.
+  const conGuia = v?.estado === "PROGRAMADO" && s?.guia.emitida?.vigente ? "Primero anule la guía de remisión." : undefined;
   const detenido = v?.estado === "INCIDENCIA";
   // El paso que sigue al último registrado.
   const siguiente = s?.puede.registrar_pasos ? s.pasos[s.pasos.findLastIndex((p) => p.hecho) + 1] : undefined;
@@ -83,8 +86,8 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
             estado={<Etiqueta ajustar tono={ESTADOS[v.estado].tono}>{ESTADOS[v.estado].nombre}</Etiqueta>}
             acciones={programa && !editando && <>
               {borrador && <Boton tono="linea" tamano="chico" onClick={() => setDescartando(true)}>Descartar borrador</Boton>}
-              {s?.puede.anular && <Boton tono="linea" tamano="chico" onClick={() => setVentana({ cual: "anulacion" })}>Anular</Boton>}
-              {!borrador && abierto.opciones && <Boton tono="linea" tamano="chico" onClick={() => setEditando(true)}>Editar</Boton>}
+              {s?.puede.anular && <Boton tono="linea" tamano="chico" disabled={Boolean(conGuia)} title={conGuia} onClick={() => setVentana({ cual: "anulacion" })}>Anular</Boton>}
+              {!borrador && abierto.opciones && <Boton tono="linea" tamano="chico" disabled={Boolean(conGuia)} title={conGuia} onClick={() => setEditando(true)}>Editar</Boton>}
               {s?.puede.salir && <Boton tamano="chico" onClick={() => setVentana({ cual: "paso", paso: s.pasos[0] })}>Registrar salida</Boton>}
               {s?.puede.cambiar_conductor && <Boton tono="linea" tamano="chico" onClick={() => setVentana({ cual: "conductor" })}>Cambiar conductor</Boton>}
               {s?.puede.registrar_incidencia && <Boton tono="linea" tamano="chico" onClick={() => setVentana({ cual: "incidencia" })}>Registrar incidencia</Boton>}
@@ -132,6 +135,9 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
                     ["Qué se lleva", v.descripcion_carga ?? "Sin detalle"],
                     ["Declarado", v.declarado ?? "Sin declarar"],
                     ["Peso", kilos(v.peso_kg)],
+                    ["Bultos", v.bultos?.toLocaleString("es-PE") ?? "Sin indicar"],
+                    ["Quién envía", parteDe(v, "remitente")],
+                    ["Quién recibe", parteDe(v, "destinatario")],
                   ] },
                   { titulo: "Registro", filas: [
                     ["Solicitud", v.solicitud ? <Link href={`${RUTA_SOLICITUDES}/${v.solicitud_id}`} className="text-azul hover:underline">{v.solicitud}</Link> : "Sin solicitud"],
@@ -157,7 +163,8 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
                   )}
                   {programa && s?.puede.anotar_tercero && <div className="border-t border-linea p-4"><Boton tono="linea" tamano="chico" onClick={() => setVentana({ cual: "pago" })}>{v.comprobante_tercero ? "Corregir pago o comprobante" : "Anotar comprobante"}</Boton></div>}
                 </Tarjeta>
-                <TarjetaPendiente titulo="Durante y después del viaje" cifras={["Guía electrónica", "Detracción", "Gastos", "Liquidación"]} cuando={v.estado === "DESCARGADO" ? "el viaje ya descargó y su liquidación se abrirá aquí cuando exista ese módulo." : "se llenará al construir las guías, los gastos y la liquidación."} />
+                {s && !s.anulacion && <TarjetaDeGuia v={v} guia={s.guia} />}
+                <TarjetaPendiente titulo="Durante y después del viaje" cifras={["Detracción", "Gastos", "Liquidación"]} cuando={v.estado === "DESCARGADO" ? "el viaje ya descargó y su liquidación se abrirá aquí cuando exista ese módulo." : "se llenará al construir los gastos y la liquidación."} />
                 {s && s.historial.length > 0 && <Historial eventos={s.historial} />}
               </div>
             </div>
@@ -177,6 +184,11 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
       )}
     </div>
   );
+}
+
+function parteDe(v: FichaViaje, que: "remitente" | "destinatario") {
+  if (v[que] === null) return "Sin indicar";
+  return v[que] === "CLIENTE" ? "El cliente" : <>{v[`${que}_nombre`]}<span className="block font-normal text-gris tabular-nums">{v[`${que}_tipo_documento`]} {v[`${que}_numero_documento`]}</span></>;
 }
 
 function Descarte({ v, alCerrar, alTerminar }: { v: FichaViaje; alCerrar: () => void; alTerminar: () => void }) {

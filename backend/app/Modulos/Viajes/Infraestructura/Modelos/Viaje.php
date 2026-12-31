@@ -21,16 +21,17 @@ class Viaje extends Model
 
     /** Lo que se escribe. El precio, las capacidades, el número y el estado los pone el servidor. */
     public const DATOS = ['sucursal_id', 'cliente_id', 'ruta_id', 'origen_ubigeo', 'origen_direccion', 'destino_ubigeo', 'destino_direccion', 'tipo_carga', 'descripcion_carga', 'cantidad_declarada', 'unidad_medida', 'peso_canonico_kg',
-        'vuelve_vacio', 'fecha_programada', 'fecha_fin_estimada', 'vehiculo_id', 'remolque_id', 'conductor_id', 'modalidad_servicio', 'tercero_id', 'costo_tercero_centimos'];
+        'vuelve_vacio', 'fecha_programada', 'fecha_fin_estimada', 'vehiculo_id', 'remolque_id', 'conductor_id', 'modalidad_servicio', 'tercero_id', 'costo_tercero_centimos',
+        'remitente', 'remitente_tipo_documento', 'remitente_numero_documento', 'remitente_nombre', 'destinatario', 'destinatario_tipo_documento', 'destinatario_numero_documento', 'destinatario_nombre', 'bultos'];
 
     protected $fillable = self::DATOS;
 
-    protected $attributes = ['estado' => 'BORRADOR', 'moneda' => 'PEN', 'modalidad_servicio' => 'PROPIO'];
+    protected $attributes = ['estado' => 'BORRADOR', 'moneda' => 'PEN', 'modalidad_servicio' => 'PROPIO', 'remitente' => 'CLIENTE'];
 
     protected $casts = [
         'numero' => 'integer', 'estado' => EstadoDeViaje::class, 'km' => 'integer', 'cantidad_declarada' => 'float', 'peso_canonico_kg' => 'integer', 'vuelve_vacio' => 'boolean',
         'fecha_programada' => 'immutable_datetime', 'fecha_fin_estimada' => 'immutable_datetime', 'programado_en' => 'datetime', 'anulado_en' => 'datetime',
-        'carga_util_kg' => 'integer', 'carga_util_nominal_kg' => 'integer', 'flete_centimos' => 'integer', 'recargos' => 'array', 'subtotal_centimos' => 'integer', 'costo_tercero_centimos' => 'integer',
+        'carga_util_kg' => 'integer', 'carga_util_nominal_kg' => 'integer', 'flete_centimos' => 'integer', 'recargos' => 'array', 'subtotal_centimos' => 'integer', 'costo_tercero_centimos' => 'integer', 'bultos' => 'integer',
     ];
 
     public function nombre(): string
@@ -42,6 +43,16 @@ class Viaje extends Model
     public function esDeTercero(): bool
     {
         return $this->modalidad_servicio === 'TERCERIZADO';
+    }
+
+    /** «Agrícola Sur SAC (RUC 20…)», «el cliente», o null si todavía no se sabe. */
+    public function parte(string $que): ?string
+    {
+        return match ($this->{$que}) {
+            'CLIENTE' => 'el cliente',
+            'OTRO' => "{$this->{"{$que}_nombre"}} ({$this->{"{$que}_tipo_documento"}} {$this->{"{$que}_numero_documento"}})",
+            default => null,
+        };
     }
 
     /**
