@@ -10,6 +10,7 @@ import { comoErrorDeApi, descargar, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
+import { SolicitudDesdeCotizacion } from "@/modulos/viajes/SolicitudDesdeCotizacion";
 import { soles } from "../conceptos";
 import { Renglon } from "../Resultado";
 import { SinPermiso } from "../SinPermiso";
@@ -113,15 +114,7 @@ function Emitida({ c, recargar }: { c: FichaCotizacion; recargar: () => void }) 
       />
       {falla && <AvisoDeError error={falla} />}
       {c.estado === "VENCIDA" && <Aviso tono="alerta" titulo={`Venció el ${diaDe(c.valida_hasta)}`}>Ya no se puede enviar ni aceptar con este precio. Duplíquela para cotizar con los precios de hoy.</Aviso>}
-      {c.estado === "ACEPTADA" && (
-        <Tarjeta className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <div className="min-w-0 flex-[1_1_16rem]">
-            <h3 className="font-bold text-azul">El cliente aceptó</h3>
-            <p className="text-sm text-gris">Próximamente se podrá crear la solicitud de flete con estos datos. Llega con el módulo Viajes.</p>
-          </div>
-          <Boton tamano="chico" disabled title="Llega con el módulo Viajes.">Crear solicitud de flete</Boton>
-        </Tarjeta>
-      )}
+      {c.estado === "ACEPTADA" && <SolicitudDesdeCotizacion c={c} />}
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid grid-cols-1 gap-5">

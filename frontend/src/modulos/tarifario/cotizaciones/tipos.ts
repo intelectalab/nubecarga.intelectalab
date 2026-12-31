@@ -61,6 +61,8 @@ export type FichaCotizacion = Cotizacion & {
   respondio: string | null;
   respondida: string | null;
   envios: Envio[];
+  /** La que nació de esta cotización, si la persona puede verla. */
+  solicitud: { id: string; numero: string } | null;
 };
 
 export type OpcionesDeCotizacion = {

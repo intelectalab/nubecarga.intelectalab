@@ -9,9 +9,8 @@ use App\Compartido\Excel\Marca;
 use App\Compartido\Http\ErrorDeNegocio;
 use App\Compartido\Http\Lista;
 use App\Modulos\Acceso\Aplicacion\Permisos;
+use App\Modulos\Acceso\Aplicacion\SucursalesDeLaPersona;
 use App\Modulos\Acceso\Dominio\Permiso;
-use App\Modulos\Acceso\Infraestructura\Modelos\Sucursal;
-use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use App\Modulos\Maestros\Infraestructura\Modelos\Cliente;
 use App\Modulos\Maestros\Infraestructura\Modelos\Ruta;
 use App\Modulos\Tarifario\Aplicacion\ArmadoDeCotizacion;
@@ -24,11 +23,11 @@ use App\Modulos\Tarifario\Infraestructura\ListaDeTarifas;
 use App\Modulos\Tarifario\Infraestructura\Modelos\Cotizacion;
 use App\Modulos\Tarifario\Infraestructura\Modelos\DatosDocumento;
 use App\Modulos\Tarifario\Infraestructura\Modelos\EnvioDeCotizacion;
+use App\Modulos\Viajes\Infraestructura\Modelos\SolicitudDeFlete;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -43,7 +42,7 @@ final class CotizacionController
 
     public function __construct(
         private readonly GestionDeCotizaciones $gestion, private readonly ListaDeCotizaciones $lista, private readonly ArmadoDeCotizacion $armado,
-        private readonly CatalogoDeTarifas $catalogo, private readonly Permisos $permisos,
+        private readonly CatalogoDeTarifas $catalogo, private readonly Permisos $permisos, private readonly SucursalesDeLaPersona $sucursales,
     ) {}
 
     public function listar(Request $request): JsonResponse
@@ -74,7 +73,7 @@ final class CotizacionController
             'rutas' => Ruta::where('estado', 'ACTIVO')->orderBy('nombre')->get(['id', 'nombre', 'km_reales'])->map->only(['id', 'nombre', 'km_reales'])->all(),
             'unidades' => $this->catalogo->unidades(),
             'cargas' => array_map(fn (string $codigo, string $nombre) => ['codigo' => $codigo, 'nombre' => $nombre], array_keys($this->catalogo->cargas()), $this->catalogo->cargas()),
-            'sucursales' => $this->sucursales($request->user())->map->only(['id', 'nombre'])->all(),
+            'sucursales' => $this->sucursales->de($request->user())->map->only(['id', 'nombre'])->all(),
             'sucursal_obligatoria' => ! $request->user()->todas_las_sucursales,
             'condiciones' => $propios?->condiciones,
             'valida_hasta' => now('America/Lima')->addDays(EstadoDeCotizacion::DIAS_DE_VALIDEZ)->toDateString(),
@@ -89,6 +88,7 @@ final class CotizacionController
         $vista = EstadoDeCotizacion::from($c->vista);
         $veCosto = $this->permisos->tiene($request->user(), Permiso::VerMargenes);
         $documento = $c->documento ?? $this->armado->contenido($c, $request->user());
+        $solicitud = SolicitudDeFlete::query()->visiblePara($request->user())->where('cotizacion_id', $c->id)->where('estado', '<>', 'ANULADA')->first();
 
         return $this->datos($this->fila($c) + $c->only(['peso_kg', 'cantidad', 'detalle_carga', 'vuelve_vacio', 'condiciones', 'motivo_bajo_costo', 'sucursal_id', 'km']) + [
             'cliente_id' => $c->cliente_id, 'ruta_id' => $c->ruta_id, 'tipo_carga' => $c->tipo_carga, 'carga' => $documento['carga'],
@@ -99,6 +99,7 @@ final class CotizacionController
             'bajo_costo' => $c->costo_centimos !== null && $c->subtotal_centimos < $c->costo_centimos,
             'costo' => $veCosto && $c->costo_centimos !== null ? ['monto' => $c->costo_centimos, 'margen' => $c->subtotal_centimos - $c->costo_centimos, 'porcentaje' => round(($c->subtotal_centimos - $c->costo_centimos) * 100 / $c->subtotal_centimos, 1)] : null,
             'impide_aceptar' => $vista->impideAceptar(), 'impide_rechazar' => $vista->impideRechazar(), 'impide_enviar' => $vista->impideEnviar(),
+            'solicitud' => $solicitud ? ['id' => $solicitud->id, 'numero' => $solicitud->nombre()] : null,
             'emisor' => $c->emisor, 'emitida' => $c->emitida_en?->toIso8601String(),
             'respondio' => $c->respondio, 'respondida' => $c->respondida_en?->toIso8601String(),
             'envios' => EnvioDeCotizacion::with('autor')->where('cotizacion_id', $c->id)->orderBy('created_at')->orderBy('id')->get()->map(fn (EnvioDeCotizacion $e) => $e->only(['id', 'para', 'copia', 'estado']) + [
@@ -262,29 +263,9 @@ final class CotizacionController
             'peso_kg' => $entero('peso_kg'), 'cantidad' => $entero('cantidad'), 'precio_centimos' => $entero('precio_centimos'), 'vuelve_vacio' => (bool) ($datos['vuelve_vacio'] ?? false),
             'recargos' => array_map(fn (array $r) => ['tipo' => $r['tipo'], 'horas' => isset($r['horas']) ? (int) $r['horas'] : null], array_values($datos['recargos'] ?? [])),
         ] + ($completo ? [
-            'sucursal_id' => $this->sucursal($request->user(), $datos['sucursal_id'] ?? null),
+            'sucursal_id' => $this->sucursales->elegir($request->user(), $datos['sucursal_id'] ?? null, 'Elija la sucursal que cotiza.'),
             'detalle_carga' => $texto('detalle_carga'), 'condiciones' => $texto('condiciones'), 'motivo_bajo_costo' => $texto('motivo_bajo_costo'), 'valida_hasta' => $datos['valida_hasta'],
         ] : []);
-    }
-
-    /** Solo una de las suyas. Con una sola no hace falta elegir. */
-    private function sucursal(Usuario $actor, ?string $elegida): ?string
-    {
-        $suyas = $this->sucursales($actor);
-        if ($elegida !== null && ! $suyas->contains('id', $elegida)) {
-            throw new ErrorDeNegocio('SUCURSAL_NO_DISPONIBLE', 'Esa sucursal no existe o no está entre las suyas. Elija otra.', 422, 'sucursal_id');
-        }
-        if ($elegida === null && ! $actor->todas_las_sucursales) {
-            return $suyas->count() === 1 ? $suyas->first()->id : throw new ErrorDeNegocio('FALTA_LA_SUCURSAL', 'Elija la sucursal que cotiza.', 422, 'sucursal_id');
-        }
-
-        return $elegida;
-    }
-
-    /** @return Collection<int, Sucursal> */
-    private function sucursales(Usuario $actor): Collection
-    {
-        return ($actor->todas_las_sucursales ? Sucursal::query() : $actor->sucursales())->orderBy('sucursal.nombre')->get();
     }
 
     private function fila(Cotizacion $c): array

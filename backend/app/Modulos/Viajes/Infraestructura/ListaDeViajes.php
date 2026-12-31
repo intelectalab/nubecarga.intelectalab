@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Modulos\Viajes\Infraestructura;
+
+use App\Compartido\Http\Lista;
+use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
+use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+
+/** Cada consulta recibe a la persona: solo ve los de sus sucursales y los que registró. */
+final class ListaDeViajes
+{
+    public const ORDENES = [
+        'numero' => 'viaje.numero', 'cliente' => 'cliente.razon_social', 'ruta' => 'ruta.nombre', 'unidad' => 'vehiculo.placa', 'conductor' => "conductor.apellidos || ' ' || conductor.nombres",
+        'carga' => 'viaje.peso_canonico_kg', 'flete' => 'viaje.subtotal_centimos', 'salida' => 'viaje.fecha_programada', 'estado' => 'viaje.estado', 'reciente' => 'viaje.created_at',
+    ];
+
+    /** @param array{buscar?: ?string, cliente?: ?string, unidad?: ?string, estado?: ?string, desde?: ?string, hasta?: ?string, orden?: ?string, direccion?: ?string} $filtros */
+    public function consulta(Usuario $actor, array $filtros): Builder
+    {
+        $consulta = $this->todos($actor)
+            ->when($filtros['cliente'] ?? null, fn (Builder $c, string $id) => $c->where('viaje.cliente_id', $id))
+            ->when($filtros['unidad'] ?? null, fn (Builder $c, string $id) => $c->where('viaje.vehiculo_id', $id))
+            ->when($filtros['estado'] ?? null, fn (Builder $c, string $estado) => $c->where('viaje.estado', $estado))
+            ->when($filtros['desde'] ?? null, fn (Builder $c, string $dia) => $c->where('viaje.fecha_programada', '>=', CarbonImmutable::parse($dia, 'America/Lima')->utc()))
+            ->when($filtros['hasta'] ?? null, fn (Builder $c, string $dia) => $c->where('viaje.fecha_programada', '<', CarbonImmutable::parse($dia, 'America/Lima')->addDay()->utc()));
+        $conGuion = fn (string $placa) => "left({$placa}, 3) || '-' || substr({$placa}, 4)";
+        Lista::buscar($consulta, $filtros['buscar'] ?? null, [
+            "coalesce(viaje.numero::text, 'Borrador')", 'cliente.razon_social', 'ruta.nombre', "conductor.nombres || ' ' || conductor.apellidos",
+            'vehiculo.placa', $conGuion('vehiculo.placa'), 'remolque.placa', $conGuion('remolque.placa'),
+        ]);
+        Lista::ordenar($consulta, self::ORDENES[$filtros['orden'] ?? 'reciente'], $filtros['direccion'] ?? 'desc', 'viaje.id');
+
+        return $consulta;
+    }
+
+    public function uno(Usuario $actor, string $id): Viaje
+    {
+        return $this->todos($actor)->findOrFail($id);
+    }
+
+    private function todos(Usuario $actor): Builder
+    {
+        return Viaje::query()->visiblePara($actor)->select('viaje.*')
+            ->addSelect(['cliente.razon_social AS cliente_nombre', 'ruta.nombre AS ruta_nombre', 'vehiculo.placa AS vehiculo_placa', 'remolque.placa AS remolque_placa', 'sucursal.nombre AS sucursal_nombre',
+                'solicitud_flete.numero AS solicitud_numero', 'cotizacion.numero AS cotizacion_numero', 'tipo_carga.nombre AS carga_nombre', 'autor.nombre AS autor', 'programador.nombre AS programador'])
+            ->selectRaw("conductor.nombres || ' ' || conductor.apellidos AS conductor_nombre")
+            ->selectRaw("origen.distrito || ', ' || origen.provincia || ', ' || origen.departamento AS origen_distrito, destino.distrito || ', ' || destino.provincia || ', ' || destino.departamento AS destino_distrito")
+            ->join('cliente', 'cliente.id', '=', 'viaje.cliente_id')->join('ruta', 'ruta.id', '=', 'viaje.ruta_id')->join('tipo_carga', 'tipo_carga.codigo', '=', 'viaje.tipo_carga')
+            ->join('ubigeo AS origen', 'origen.codigo', '=', 'viaje.origen_ubigeo')->join('ubigeo AS destino', 'destino.codigo', '=', 'viaje.destino_ubigeo')
+            ->leftJoin('vehiculo', 'vehiculo.id', '=', 'viaje.vehiculo_id')->leftJoin('remolque', 'remolque.id', '=', 'viaje.remolque_id')->leftJoin('conductor', 'conductor.id', '=', 'viaje.conductor_id')
+            ->leftJoin('sucursal', 'sucursal.id', '=', 'viaje.sucursal_id')
+            ->leftJoin('solicitud_flete', 'solicitud_flete.id', '=', 'viaje.solicitud_id')->leftJoin('cotizacion', 'cotizacion.id', '=', 'solicitud_flete.cotizacion_id')
+            ->join('usuario AS autor', 'autor.id', '=', 'viaje.creado_por')->leftJoin('usuario AS programador', 'programador.id', '=', 'viaje.programado_por');
+    }
+}

@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, CircleDollarSign, House, ShieldCheck, Truck, type LucideIcon } from "lucide-react";
+import { BriefcaseBusiness, CircleDollarSign, House, Route, ShieldCheck, Truck, type LucideIcon } from "lucide-react";
 import type { Sesion } from "./sesion";
 
 /** Con varios permisos basta tener uno. */
@@ -15,6 +15,9 @@ export const MI_CUENTA = "/panel/mi-cuenta";
  * Orden de los grupos en el prototipo: Operación, Flota, Cumplimiento, Dinero, Gestión y Accesos externos.
  */
 const GRUPOS: Grupo[] = [
+  { nombre: "Operación", icono: Route, entradas: [
+    { ruta: "/panel/viajes", nombre: "Órdenes de viaje", permiso: "VER_VIAJES" },
+  ] },
   { nombre: "Flota", icono: Truck, entradas: [
     { ruta: "/panel/unidades", nombre: "Unidades y remolques", permiso: "VER_UNIDADES" },
   ] },
