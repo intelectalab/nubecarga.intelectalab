@@ -2,6 +2,7 @@
 
 namespace App\Modulos\Viajes\Aplicacion;
 
+use App\Compartido\Dinero;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use App\Modulos\Documentos\Dominio\TipoDeDocumento;
 use App\Modulos\Documentos\Infraestructura\DocumentoAdjunto;
@@ -13,9 +14,11 @@ use App\Modulos\Maestros\Infraestructura\Modelos\Vehiculo;
 use App\Modulos\Tarifario\Aplicacion\SimuladorDeFlete;
 use App\Modulos\Tarifario\Infraestructura\Modelos\Cotizacion;
 use App\Modulos\Viajes\Dominio\Combinacion;
+use App\Modulos\Viajes\Dominio\MargenConTercero;
 use App\Modulos\Viajes\Dominio\RequisitosDelConductor;
 use App\Modulos\Viajes\Dominio\UnidadDeMedida;
 use App\Modulos\Viajes\Infraestructura\Disponibilidad;
+use App\Modulos\Viajes\Infraestructura\Modelos\TerceroTransportista;
 use Carbon\CarbonImmutable;
 
 /**
@@ -30,9 +33,9 @@ final class RevisionDeViaje
     public function __construct(private readonly Disponibilidad $disponibilidad, private readonly ListaDeConductores $conductores, private readonly SimuladorDeFlete $simulador) {}
 
     /**
-     * @param  array<string, mixed>  $datos  ya validados: Viaje::DATOS más precio_centimos y recargos
+     * @param  array<string, mixed>  $datos  ya validados: Viaje::DATOS más unidad_tercero, precio_centimos y recargos
      * @param  Cotizacion|null  $acordada  si el viaje nace de una, su precio no se vuelve a calcular
-     * @return array{combinacion: ?Combinacion, carga_norma: ?int, impedimentos: list<array{campo: string, mensaje: string}>, avisos: list<string>, no_disponibles: array<string, array<string, string>>, precio: array}
+     * @return array{combinacion: ?Combinacion, configuracion: ?string, carga_norma: ?int, impedimentos: list<array{campo: string, mensaje: string}>, avisos: list<string>, no_disponibles: array<string, array<string, string>>, precio: array}
      */
     public function revisar(Usuario $actor, array $datos, int $km, ?Cotizacion $acordada, ?string $viajeId): array
     {
@@ -83,25 +86,33 @@ final class RevisionDeViaje
             }
         }
 
+        $esDeTercero = $datos['modalidad_servicio'] === 'TERCERIZADO';
+        if ($datos['tercero_id'] && TerceroTransportista::whereKey($datos['tercero_id'])->value('estado') !== 'ACTIVO') {
+            $impide('tercero_id', 'El transportista elegido no existe o está inactivo. Elija otro.');
+        }
+
         $combinacion = $norma = null;
+        // De un tercero solo se sabe con qué tipo de unidad irá.
+        $configuracion = $esDeTercero ? $datos['unidad_tercero'] : null;
         if ($vehiculo) {
             if ($problema = Combinacion::problema($vehiculo->tipo, $remolque?->configuracion)) {
                 $impide('remolque_id', $problema);
             } else {
                 $combinacion = Combinacion::de($vehiculo->tipo, $vehiculo->configuracion, $vehiculo->carga_util_kg, $remolque?->configuracion, $remolque?->carga_util_kg);
-                $norma = $this->disponibilidad->cargaDeLaNorma($combinacion->codigo, $diaSalida);
+                $configuracion = $combinacion->codigo;
             }
         }
+        $norma = $configuracion === null ? null : $this->disponibilidad->cargaDeLaNorma($configuracion, $diaSalida);
         $peso = $datos['peso_canonico_kg'];
-        if ($combinacion && $peso !== null) {
-            if ($peso > $combinacion->cargaUtilKg) {
+        if ($configuracion !== null && $peso !== null) {
+            if ($combinacion && $peso > $combinacion->cargaUtilKg) {
                 $impide('peso_canonico_kg', 'La carga ('.self::kg($peso).') supera la carga útil de la unidad ('.self::kg($combinacion->cargaUtilKg).'). Baje el peso o elija otra unidad.');
             } elseif ($norma !== null && $peso > $norma) {
-                $avisos[] = 'La carga ('.self::kg($peso).') entra en la unidad, pero supera los '.self::kg($norma)." que la norma del MTC fija para {$combinacion->codigo}. Revise el riesgo de multa.";
+                $avisos[] = 'La carga ('.self::kg($peso).') entra en la unidad, pero supera los '.self::kg($norma)." que la norma del MTC fija para {$configuracion}. Revise el riesgo de multa.";
             }
         }
-        if ($combinacion && $norma === null) {
-            $avisos[] = "La combinación {$combinacion->codigo} no figura en la tabla de la norma del MTC. Confirme que puede circular así.";
+        if ($configuracion !== null && $norma === null) {
+            $avisos[] = "La combinación {$configuracion} no figura en la tabla de la norma del MTC. Confirme que puede circular así.";
         }
         if ($combinacion && $conductor) {
             $categoria = $this->conductores->buscar($conductor->id)->licencia_categoria;
@@ -111,8 +122,8 @@ final class RevisionDeViaje
                 $avisos[] = "La licencia {$categoria} de {$conductor->nombreCompleto()} solo permite camiones de hasta 12 toneladas de peso bruto. Confirme el de esta unidad.";
             }
         }
-        if ($acordada && $combinacion && $acordada->unidad !== $combinacion->codigo) {
-            $avisos[] = "La cotización {$acordada->nombre()} se hizo para {$acordada->unidad} y la unidad elegida es {$combinacion->codigo}. El precio acordado no cambia.";
+        if ($acordada && $configuracion !== null && $acordada->unidad !== $configuracion) {
+            $avisos[] = "La cotización {$acordada->nombre()} se hizo para {$acordada->unidad} y la unidad elegida es {$configuracion}. El precio acordado no cambia.";
         }
         if ($acordada?->peso_kg !== null && $peso !== null && $peso > $acordada->peso_kg) {
             $avisos[] = "La cotización {$acordada->nombre()} se hizo para ".self::kg($acordada->peso_kg).' y ahora son '.self::kg($peso).'. El precio acordado no cambia.';
@@ -122,10 +133,17 @@ final class RevisionDeViaje
             $avisos[] = 'Es carga peligrosa. Confirme que el conductor tiene su certificado MATPEL vigente: todavía no se registra en el sistema.';
         }
 
+        $precio = $this->precio($datos, $configuracion, $km, $acordada, $diaSalida);
+        $costo = $esDeTercero ? $datos['costo_tercero_centimos'] : null;
+        if ($costo !== null && $precio['subtotal'] !== null && $costo >= $precio['subtotal']) {
+            $avisos[] = 'Al transportista se le paga '.Dinero::escrito($costo).' y al cliente se le cobra '.Dinero::escrito($precio['subtotal']).': el viaje no deja ganancia.';
+        }
+
         return [
-            'combinacion' => $combinacion, 'carga_norma' => $norma, 'impedimentos' => $impedimentos, 'avisos' => $avisos,
+            'combinacion' => $combinacion, 'configuracion' => $configuracion, 'carga_norma' => $norma, 'impedimentos' => $impedimentos, 'avisos' => $avisos,
             'no_disponibles' => ['conductor_id' => $ocupados['conductor_id'] + array_map(lcfirst(...), $problemas)] + $ocupados,
-            'precio' => $this->precio($datos, $combinacion?->codigo, $km, $acordada, $diaSalida),
+            // Con un tercero no se cuenta el costo de la flota propia.
+            'precio' => ['simulacion' => $esDeTercero ? null : $precio['simulacion'], 'margen_tercero' => MargenConTercero::de($precio['subtotal'], $costo)] + $precio,
         ];
     }
 
@@ -161,7 +179,7 @@ final class RevisionDeViaje
         }
         $vacio = ['origen' => null, 'cotizacion' => null, 'tarifa_id' => null, 'flete' => null, 'recargos' => [], 'subtotal' => null, 'simulacion' => null];
         if ($unidad === null && $datos['precio_centimos'] === null) {
-            return $vacio + ['falta' => ['campo' => 'vehiculo_id', 'mensaje' => 'Elija la unidad para calcular el flete.']];
+            return $vacio + ['falta' => ['campo' => $datos['modalidad_servicio'] === 'TERCERIZADO' ? 'unidad_tercero' : 'vehiculo_id', 'mensaje' => 'Elija la unidad para calcular el flete.']];
         }
         $medida = UnidadDeMedida::tryFrom((string) $datos['unidad_medida']);
         $s = $this->simulador->simular($datos['ruta_id'], $km, [

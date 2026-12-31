@@ -39,6 +39,7 @@ final class Relato
         'marca' => 'Marca', 'modelo' => 'Modelo', 'anio' => 'Año', 'propio' => 'Propia',
         'convenio' => 'Para', 'tipo_carga' => 'Carga', 'cobro' => 'Se cobra', 'forma' => 'Se cobra', 'precio' => 'Precio sin IGV', 'porcentaje' => 'Porcentaje', 'costo' => 'Costo por km', 'desde' => 'Desde', 'hasta' => 'Hasta',
         'cliente' => 'Cliente', 'ruta' => 'Ruta', 'total' => 'Total con IGV', 'valida_hasta' => 'Válida hasta', 'motivo_bajo_costo' => 'Menor al costo porque', 'motivo_rechazo' => 'Motivo', 'para' => 'Para', 'copia' => 'Copia',
+        'tercero' => 'Transportista', 'costo_tercero' => 'Se le paga', 'comprobante' => 'Comprobante del transportista',
         'unidad' => 'Unidad', 'salida' => 'Salida', 'fin' => 'Fin estimado', 'peso' => 'Peso', 'fecha_requerida' => 'La necesita', 'origen' => 'Se recoge en', 'destino' => 'Se entrega en', 'flete' => 'Flete sin IGV', 'cotizacion' => 'Cotización', 'motivo' => 'Motivo',
         'paso' => 'Paso', 'incidencia' => 'Incidencia', 'que' => 'Qué fue', 'cuando' => 'Cuándo', 'lugar' => 'Dónde', 'odometro' => 'Odómetro', 'descripcion' => 'Detalle', 'retomo' => 'Retomó el viaje',
         'guia' => 'Guía', 'guia_excepcion' => 'Sale sin guía porque', 'observacion' => 'Observación', 'responsable' => 'Por causa de', 'costo_total' => 'Costo',
@@ -48,7 +49,7 @@ final class Relato
         'filas' => 'Filas', 'permiso' => 'Necesitaba',
     ];
 
-    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'tarifa' => 'Tarifas', 'recargo' => 'Recargos', 'costo_km' => 'Costo por kilómetro', 'cotizacion' => 'Cotizaciones', 'viaje' => 'Órdenes de viaje', 'solicitud_flete' => 'Solicitudes de flete', 'datos_documento' => 'Datos del documento', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
+    private const ENTIDADES = ['usuario' => 'Usuarios', 'sucursal' => 'Sucursales', 'cliente' => 'Clientes', 'vehiculo' => 'Unidades', 'remolque' => 'Unidades', 'conductor' => 'Conductores', 'ruta' => 'Rutas', 'tarifa' => 'Tarifas', 'recargo' => 'Recargos', 'costo_km' => 'Costo por kilómetro', 'cotizacion' => 'Cotizaciones', 'viaje' => 'Órdenes de viaje', 'solicitud_flete' => 'Solicitudes de flete', 'tercero_transportista' => 'Transportistas contratados', 'datos_documento' => 'Datos del documento', 'documento_adjunto' => 'Vencimientos', 'log_auditoria' => 'Auditoría', 'tenant' => 'La empresa', 'sesion' => 'Su sesión', 'permiso' => 'Permisos'];
 
     private const ESTADOS = ['INVITADO' => 'Invitado', 'ACTIVO' => 'Activo', 'SUSPENDIDO' => 'Suspendido', 'INACTIVO' => 'Inactivo'];
 
@@ -111,6 +112,7 @@ final class Relato
             $e->entidad === 'usuario' && $e->entidad_id !== null => $e->entidad_id === $e->usuario_id ? 'Su cuenta' : $this->persona($e->entidad_id),
             $e->entidad === 'sucursal' && $e->entidad_id !== null => $this->sucursal($e->entidad_id),
             $e->entidad === 'cliente' && $e->entidad_id !== null => $this->clientes[$e->entidad_id] ??= Cliente::withTrashed()->whereKey($e->entidad_id)->value('razon_social') ?? 'Otro cliente',
+            $e->entidad === 'tercero_transportista' && $e->entidad_id !== null => ($e->valores_despues ?? $e->valores_antes)['razon_social'] ?? 'Otro transportista',
             $e->entidad === 'conductor' && $e->entidad_id !== null => $this->conductores[$e->entidad_id] ??= Conductor::withTrashed()->find($e->entidad_id)?->nombreCompleto() ?? 'Otro conductor',
             $e->entidad === 'ruta' && $e->entidad_id !== null => $this->rutas[$e->entidad_id] ??= Ruta::withTrashed()->whereKey($e->entidad_id)->value('nombre') ?? 'Otra ruta',
             $e->entidad === 'tarifa' && $e->entidad_id !== null => 'Tarifa de '.(($e->valores_despues ?? $e->valores_antes)['nombre'] ?? 'otra ruta'),
@@ -155,7 +157,7 @@ final class Relato
             $campo === 'cobro' => mb_strtolower(ModeloDeTarifa::tryFrom((string) $valor)?->nombre() ?? 'de otra forma'),
             $campo === 'forma' => mb_strtolower(FormaDeRecargo::tryFrom((string) $valor)?->nombre() ?? 'de otra forma'),
             $campo === 'porcentaje' => rtrim(rtrim(sprintf('%d.%02d', intdiv((int) $valor, 100), (int) $valor % 100), '0'), '.').' %',
-            in_array($campo, ['precio', 'costo', 'costo_total', 'total', 'flete'], true) => Dinero::escrito((int) $valor),
+            in_array($campo, ['precio', 'costo', 'costo_total', 'total', 'flete', 'costo_tercero'], true) => Dinero::escrito((int) $valor),
             $campo === 'motivo_rechazo' => mb_strtolower(MotivoDeRechazo::tryFrom((string) $valor)?->nombre() ?? 'otro'),
             is_bool($valor) => $valor ? 'sí' : 'no',
             $valor === null, $valor === [], $valor === '' => 'ninguna',

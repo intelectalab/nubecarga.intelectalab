@@ -43,7 +43,7 @@ export function Incidencias({ lista, gestiona, alAbrir }: { lista: Incidencia[];
                 <Etiqueta tono={ESTADOS_DE_INCIDENCIA[i.estado].tono}>{ESTADOS_DE_INCIDENCIA[i.estado].nombre}</Etiqueta>
                 {i.detenida && <Etiqueta tono="critico">Unidad detenida</Etiqueta>}
               </p>
-              <p className="text-sm wrap-anywhere text-gris"><span className="text-tinta tabular-nums">{fechaCompleta(i.fecha)}</span>{i.ubicacion && ` · ${i.ubicacion}`} · Conducía {i.conductor}</p>
+              <p className="text-sm wrap-anywhere text-gris"><span className="text-tinta tabular-nums">{fechaCompleta(i.fecha)}</span>{i.ubicacion && ` · ${i.ubicacion}`}{i.conductor && ` · Conducía ${i.conductor}`}</p>
               <p className="whitespace-pre-line wrap-anywhere">{i.descripcion}</p>
               {(i.minutos_detenido !== null || i.responsable) && (
                 <p className="text-sm text-gris">

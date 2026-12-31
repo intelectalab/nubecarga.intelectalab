@@ -29,7 +29,7 @@ final class SeguimientoController
     {
         $v = $this->visible($request, $id);
 
-        return $this->datos($lectura->de($v, $this->seguimiento->sigueOcupando($v)));
+        return $this->datos($lectura->de($v, $this->seguimiento->sigueOcupando($v), $this->permisos->tiene($request->user(), Permiso::ProgramarViajes) || $this->permisos->tiene($request->user(), Permiso::VerMargenes)));
     }
 
     public function registrarPaso(Request $request, string $id, string $tipo): JsonResponse
@@ -60,10 +60,10 @@ final class SeguimientoController
     public function relevos(Request $request, string $id, RevisionDeViaje $revision, ListaDeConductores $conductores): JsonResponse
     {
         $v = $this->visible($request, $id);
-        if (! $v->estado->vaEnCamino()) {
+        if (! $v->estado->vaEnCamino() || $v->esDeTercero()) {
             return $this->datos([]);
         }
-        $datos = ['fecha_programada' => now()->toImmutable()] + $v->only(Viaje::DATOS) + ['precio_centimos' => $v->flete_centimos, 'recargos' => []];
+        $datos = $v->paraRevisar(['fecha_programada' => now()->toImmutable(), 'precio_centimos' => $v->flete_centimos, 'recargos' => []]);
         $motivos = $revision->revisar($request->user(), $datos, $v->km, null, $v->id)['no_disponibles']['conductor_id'];
 
         return $this->datos($conductores->activos()->get()->where('id', '<>', $v->conductor_id)->map(fn (Conductor $c) => [

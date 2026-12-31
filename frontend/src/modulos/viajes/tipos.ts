@@ -3,6 +3,7 @@ import type { RecargoPosible, Simulacion } from "../tarifario/Resultado";
 
 export const RUTA = "/panel/viajes";
 export const RUTA_SOLICITUDES = `${RUTA}/solicitudes`;
+export const RUTA_TERCEROS = `${RUTA}/transportistas`;
 
 type Tono = "neutro" | "info" | "alerta" | "ok" | "critico";
 export type EstadoDeViaje = "BORRADOR" | "PROGRAMADO" | "EN_RUTA" | "INCIDENCIA" | "DESCARGADO" | "CERRADO" | "ANULADO";
@@ -34,6 +35,9 @@ export type Viaje = {
   unidad: string | null;
   carreta: string | null;
   conductor: string | null;
+  /** Quién lo hace, si no va con flota propia. */
+  tercero: string | null;
+  es_de_tercero: boolean;
   carga: string;
   /** «20 paletas». */
   declarado: string | null;
@@ -52,8 +56,14 @@ export type CargaGuardada = {
   origen_distrito: string; destino_distrito: string;
 };
 
+/** Sin IGV: lo que se cobra menos lo que se le paga al transportista. */
+export type Margen = { monto: number; porcentaje: number };
+
 export type FichaViaje = Viaje & CargaGuardada & {
   vehiculo_id: string | null; remolque_id: string | null; conductor_id: string | null; vuelve_vacio: boolean;
+  tercero_id: string | null; tercero_contacto: string | null; comprobante_tercero: string | null;
+  /** Null también si la persona no puede saberlo. */
+  costo_tercero: number | null; margen_tercero: Margen | null;
   solicitud_id: string | null; solicitud: string | null; cotizacion: string | null;
   km: number;
   configuracion: string | null; carga_util_kg: number | null; carga_util_norma_kg: number | null;
@@ -85,6 +95,9 @@ export type Opciones = {
   vehiculos: Unidad[];
   remolques: Unidad[];
   conductores: { id: string; nombre: string; licencia: string | null }[];
+  terceros: { id: string; razon_social: string }[];
+  /** Combinaciones que se pueden pedir a un transportista: T3S3, C3… */
+  unidades_tercero: string[];
   recargos: RecargoPosible[];
   sucursales: { id: string; nombre: string }[];
   sucursal_obligatoria: boolean;
@@ -98,7 +111,7 @@ export type Revision = {
   no_disponibles: Record<"vehiculo_id" | "remolque_id" | "conductor_id", Record<string, string>>;
   precio: {
     origen: "COTIZACION" | "TARIFA" | "MANUAL" | null; cotizacion: string | null; flete: number | null; recargos: { tipo: string; nombre: string; monto: number }[]; subtotal: number | null;
-    simulacion: Simulacion | null; falta: { campo: string; mensaje: string } | null;
+    simulacion: Simulacion | null; margen_tercero: Margen | null; falta: { campo: string; mensaje: string } | null;
   };
 };
 
@@ -110,3 +123,7 @@ export const placasDe = (v: Pick<Viaje, "unidad" | "carreta">) => [v.unidad, v.c
 const LOCAL = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" });
 /** «2027-03-11T05:00», hora del Perú, para el campo de fecha y hora. */
 export const aLocal = (fecha: string | null) => fecha ? LOCAL.format(new Date(fecha)).replace(" ", "T") : "";
+
+/** La unidad y el día donde se soltó en la programación. Es solo una sugerencia: se revisa y se puede cambiar. */
+export type Propuesta = { unidad: string; dia: string };
+export const propuestaDe = (unidad: unknown, dia: unknown): Propuesta | undefined => typeof unidad === "string" && typeof dia === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? { unidad, dia } : undefined;

@@ -51,7 +51,7 @@ export function VentanaDePaso({ v, paso, guia, alCerrar, alTerminar }: DeVentana
       <Campo etiqueta="Lugar (opcional)" maxLength={200} autoComplete="off" {...f.campo("ubicacion")} />
       <AreaDeTexto etiqueta="Observación (opcional)" rows={2} maxLength={300} {...f.campo("observacion")} />
       {!h && esSalida && <p className="text-sm text-gris">Desde la salida, la orden ya no se puede editar ni anular.</p>}
-      {!h && paso.tipo === "DESCARGADO" && <p className="text-sm text-gris">{v.vuelve_vacio ? "La unidad y el conductor quedan ocupados hasta que registre el regreso." : "La unidad y el conductor quedan libres desde esa hora."}</p>}
+      {!h && paso.tipo === "DESCARGADO" && <p className="text-sm text-gris">{v.es_de_tercero ? "Después podrá anotar el comprobante del transportista." : v.vuelve_vacio ? "La unidad y el conductor quedan ocupados hasta que registre el regreso." : "La unidad y el conductor quedan libres desde esa hora."}</p>}
     </Ventana>
   );
 }
@@ -102,7 +102,7 @@ export function VentanaDeTermino({ v, alCerrar, alTerminar }: DeVentana & { v: F
   return (
     <Ventana titulo="Cambiar hora de término" accion="Guardar" enCurso="Guardando…" alCerrar={alCerrar} falla={f.falla} enviando={f.enviando}
       alEnviar={() => f.enviar({ ruta: `/viajes/${v.id}/termino`, metodo: "PUT", envio: f.datos, faltan: { fin: !f.datos.fin && "Elija el día y la hora en que termina." }, alTerminar: () => alTerminar("Se cambió la hora estimada de término.") })}>
-      <Campo autoFocus type="datetime-local" etiqueta="Termina (estimado)" {...f.campo("fin")} ayuda="Hasta entonces la unidad y el conductor siguen ocupados." />
+      <Campo autoFocus type="datetime-local" etiqueta="Termina (estimado)" {...f.campo("fin")} ayuda={v.es_de_tercero ? undefined : "Hasta entonces la unidad y el conductor siguen ocupados."} />
     </Ventana>
   );
 }
@@ -112,7 +112,7 @@ export function VentanaDeAnulacion({ v, alCerrar, alTerminar }: DeVentana & { v:
   return (
     <Ventana peligro titulo="Anular orden de viaje" accion="Anular orden" enCurso="Anulando…" alCerrar={alCerrar} falla={f.falla} enviando={f.enviando}
       alEnviar={() => f.enviar({ ruta: `/viajes/${v.id}/anulacion`, envio: { motivo: f.datos.motivo.trim() }, faltan: { motivo: !f.datos.motivo.trim() && "Escriba por qué se anula." }, alTerminar: () => alTerminar(`Se anuló la orden ${v.numero}.`) })}>
-      <p>La orden {v.numero} de <strong>{v.cliente}</strong> quedará anulada y no se puede deshacer. Conserva su número y sus datos, y libera la unidad y al conductor.{v.solicitud && ` La solicitud ${v.solicitud} volverá a quedar pendiente.`}</p>
+      <p>La orden {v.numero} de <strong>{v.cliente}</strong> quedará anulada y no se puede deshacer. Conserva su número y sus datos, {v.es_de_tercero ? "pero hay que avisarle al transportista" : "y libera la unidad y al conductor"}.{v.solicitud && ` La solicitud ${v.solicitud} volverá a quedar pendiente.`}</p>
       <AreaDeTexto autoFocus etiqueta="Motivo" rows={2} maxLength={300} {...f.campo("motivo")} />
     </Ventana>
   );

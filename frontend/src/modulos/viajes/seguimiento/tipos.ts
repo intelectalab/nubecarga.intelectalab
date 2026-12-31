@@ -15,7 +15,8 @@ export type Incidencia = {
   responsable: string | null; motivo_anulacion: string | null;
   /** No se cierra sin al menos una foto. */
   exige_foto: boolean;
-  conductor: string; autor: string;
+  /** Null: lo puso un transportista contratado. */
+  conductor: string | null; autor: string;
   evidencias: { id: string; tipo: string; nombre: string; archivo: string }[];
 };
 
@@ -29,7 +30,7 @@ export type Seguimiento = {
   avisos: string[];
   anulacion: { motivo: string; fecha: string; autor: string } | null;
   historial: { id: string; fecha: string; usuario: string; accion: string; antes: string; despues: string }[];
-  puede: Record<"salir" | "anular" | "registrar_pasos" | "cambiar_conductor" | "cambiar_termino" | "registrar_incidencia", boolean>;
+  puede: Record<"salir" | "anular" | "registrar_pasos" | "cambiar_conductor" | "cambiar_termino" | "registrar_incidencia" | "anotar_tercero", boolean>;
 };
 
 export const ESTADOS_DE_INCIDENCIA: Record<EstadoDeIncidencia, { nombre: string; tono: "neutro" | "alerta" | "ok" }> = {

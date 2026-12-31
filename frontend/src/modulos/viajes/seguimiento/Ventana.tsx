@@ -45,8 +45,8 @@ export function useVentana<D extends Record<string, string>>(inicial: () => D) {
   return { datos, errores, setErrores, falla, enviando, cambiar, campo, enviar };
 }
 
-export function Ventana({ titulo, accion, enCurso, peligro = false, falla, enviando, alEnviar, alCerrar, children }: {
-  titulo: string; accion: string; enCurso: string; peligro?: boolean; falla?: ErrorDeApi; enviando: boolean; alEnviar: () => void; alCerrar: () => void; children: ReactNode;
+export function Ventana({ titulo, accion, enCurso, peligro = false, bloqueada = false, falla, enviando, alEnviar, alCerrar, children }: {
+  titulo: string; accion: string; enCurso: string; peligro?: boolean; /** Todavía no se puede confirmar; la ventana dice por qué. */ bloqueada?: boolean; falla?: ErrorDeApi; enviando: boolean; alEnviar: () => void; alCerrar: () => void; children: ReactNode;
 }) {
   return (
     <Dialogo titulo={titulo} alCerrar={alCerrar} bloqueado={enviando}>
@@ -55,7 +55,7 @@ export function Ventana({ titulo, accion, enCurso, peligro = false, falla, envia
         {children}
         <div className="flex flex-wrap justify-end gap-3">
           <Boton tono="linea" disabled={enviando} onClick={alCerrar}>Cancelar</Boton>
-          <Boton type="submit" tono={peligro ? "peligro" : "principal"} cargando={enviando && enCurso}>{accion}</Boton>
+          <Boton type="submit" tono={peligro ? "peligro" : "principal"} disabled={bloqueada} cargando={enviando && enCurso}>{accion}</Boton>
         </div>
       </form>
     </Dialogo>

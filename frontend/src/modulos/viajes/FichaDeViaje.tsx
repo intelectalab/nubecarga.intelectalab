@@ -20,16 +20,17 @@ import { Recorrido } from "./seguimiento/Recorrido";
 import type { Incidencia, Paso, Seguimiento } from "./seguimiento/tipos";
 import { VentanaDeAnularIncidencia, VentanaDeCierre, VentanaDeEvidencia, VentanaDeIncidencia, VentanaDeRetorno } from "./seguimiento/VentanasDeIncidencia";
 import { VentanaDeAnulacion, VentanaDeConductor, VentanaDePaso, VentanaDeTermino } from "./seguimiento/VentanasDelViaje";
-import { ESTADOS, kilos, nombreDe, placasDe, RUTA, RUTA_SOLICITUDES, type FichaViaje, type Opciones } from "./tipos";
+import { VentanaDePago } from "./terceros/VentanaDePago";
+import { ESTADOS, kilos, nombreDe, placasDe, RUTA, RUTA_SOLICITUDES, type FichaViaje, type Opciones, type Propuesta } from "./tipos";
 
-type Abierta = { cual: "paso"; paso: Paso } | { cual: "conductor" | "termino" | "anulacion" | "incidencia" } | { cual: AccionDeIncidencia; i: Incidencia };
+type Abierta = { cual: "paso"; paso: Paso } | { cual: "conductor" | "termino" | "anulacion" | "incidencia" | "pago" } | { cual: AccionDeIncidencia; i: Incidencia };
 
 /** Un borrador se sigue llenando. Una programada se corrige con «Editar» hasta que sale; desde ahí se registra lo que pasa. */
-export function FichaDeViaje({ id }: { id: string }) {
-  return <ConPermiso><Contenido id={id} /></ConPermiso>;
+export function FichaDeViaje({ id, propuesta }: { id: string; /** Donde se soltó un borrador en la programación. */ propuesta?: Propuesta }) {
+  return <ConPermiso><Contenido id={id} propuesta={propuesta} /></ConPermiso>;
 }
 
-function Contenido({ id }: { id: string }) {
+function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
   const { puede } = useSesion();
   const router = useRouter();
   const [abierto, setAbierto] = useState<{ v: FichaViaje; s?: Seguimiento; opciones?: Opciones; vuelta: number }>();
@@ -93,7 +94,7 @@ function Contenido({ id }: { id: string }) {
           {!editando && s?.anulacion && <Aviso titulo="Orden anulada">{s.anulacion.autor}, {fechaCompleta(s.anulacion.fecha)}<span className="block">Motivo: {s.anulacion.motivo}</span></Aviso>}
           {!editando && s && s.avisos.length > 0 && <Aviso tono="alerta" titulo="Por revisar"><ul className={s.avisos.length > 1 ? "list-disc pl-5" : ""}>{s.avisos.map((a) => <li key={a}>{a}</li>)}</ul></Aviso>}
           {abierto.opciones && (borrador || editando) ? (
-            <FormularioDeViaje key={abierto.vuelta} opciones={abierto.opciones} guardado={v} alCancelar={editando ? () => setEditando(false) : undefined} alGuardar={(nuevo, programo) => {
+            <FormularioDeViaje key={abierto.vuelta} opciones={abierto.opciones} guardado={v} propuesta={borrador ? propuesta : undefined} alCancelar={editando ? () => setEditando(false) : undefined} alGuardar={(nuevo, programo) => {
               avisar(!programo ? "Se guardó el borrador." : borrador ? `Se programó la orden ${nuevo.numero}.` : `Se guardaron los cambios de la orden ${nuevo.numero}.`);
               setVuelta((n) => n + 1);
             }} />
@@ -113,7 +114,13 @@ function Contenido({ id }: { id: string }) {
                     ["Regreso", v.vuelve_vacio ? "Vuelve vacío" : "No se incluye"],
                     ["Sucursal", v.sucursal ?? "Toda la empresa"],
                   ] },
-                  { titulo: "Unidad y conductor", filas: [
+                  v.es_de_tercero ? { titulo: "Transportista contratado", filas: [
+                    ["Transportista", v.tercero ?? "Sin elegir"],
+                    ["Contacto", v.tercero_contacto ?? "Sin contacto"],
+                    ["Tipo de unidad", v.configuracion ?? "—"],
+                    ["Carga útil según la norma", v.carga_util_norma_kg === null ? "No figura" : kilos(v.carga_util_norma_kg)],
+                    ["Su comprobante", v.comprobante_tercero ?? "Todavía no"],
+                  ] } : { titulo: "Unidad y conductor", filas: [
                     ["Unidad", placas ?? "Sin asignar"],
                     ["Configuración", v.configuracion ?? "—"],
                     ["Conductor", <>{v.conductor ?? "Sin asignar"}{s?.conductores.slice(0, -1).map((c) => <span key={c.desde} className="block text-sm font-normal text-gris">Antes: {c.nombre}, desde el {fechaCompleta(c.desde)}</span>)}</>],
@@ -144,8 +151,11 @@ function Contenido({ id }: { id: string }) {
                       <Renglon nombre="Flete" detalle={v.origen_precio === "COTIZACION" ? `Acordado en ${v.cotizacion}` : v.origen_precio === "MANUAL" ? "Precio escrito a mano" : "Según el Tarifario"} valor={soles(v.solo_flete ?? 0)} />
                       {v.recargos.map((x) => <Renglon key={x.tipo} nombre={x.nombre} detalle={x.horas === null ? undefined : `${x.horas} ${x.horas === 1 ? "hora" : "horas"}`} valor={soles(x.monto)} />)}
                       <Renglon grande nombre="Subtotal sin IGV" valor={soles(v.subtotal)} />
+                      {v.costo_tercero !== null && <Renglon nombre="Se le paga al transportista" detalle="Sin IGV" valor={soles(v.costo_tercero)} />}
+                      {v.margen_tercero && <Renglon grande nombre="Margen" detalle={`${v.margen_tercero.porcentaje} % del subtotal`} valor={soles(v.margen_tercero.monto)} />}
                     </dl>
                   )}
+                  {programa && s?.puede.anotar_tercero && <div className="border-t border-linea p-4"><Boton tono="linea" tamano="chico" onClick={() => setVentana({ cual: "pago" })}>{v.comprobante_tercero ? "Corregir pago o comprobante" : "Anotar comprobante"}</Boton></div>}
                 </Tarjeta>
                 <TarjetaPendiente titulo="Durante y después del viaje" cifras={["Guía electrónica", "Detracción", "Gastos", "Liquidación"]} cuando={v.estado === "DESCARGADO" ? "el viaje ya descargó y su liquidación se abrirá aquí cuando exista ese módulo." : "se llenará al construir las guías, los gastos y la liquidación."} />
                 {s && s.historial.length > 0 && <Historial eventos={s.historial} />}
@@ -155,6 +165,7 @@ function Contenido({ id }: { id: string }) {
           {ventana?.cual === "paso" && s && <VentanaDePaso v={v} paso={ventana.paso} guia={s.guia} {...deVentana} />}
           {ventana?.cual === "conductor" && <VentanaDeConductor v={v} {...deVentana} />}
           {ventana?.cual === "termino" && <VentanaDeTermino v={v} {...deVentana} />}
+          {ventana?.cual === "pago" && <VentanaDePago v={v} {...deVentana} />}
           {ventana?.cual === "anulacion" && <VentanaDeAnulacion v={v} {...deVentana} />}
           {ventana?.cual === "incidencia" && <VentanaDeIncidencia v={v} {...deVentana} />}
           {ventana?.cual === "retorno" && <VentanaDeRetorno i={ventana.i} {...deVentana} />}

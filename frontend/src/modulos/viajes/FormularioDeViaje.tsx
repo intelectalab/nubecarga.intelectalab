@@ -11,13 +11,13 @@ import { soles, valorDe } from "../tarifario/conceptos";
 import { Renglon, Resultado } from "../tarifario/Resultado";
 import { CAMPOS_DE_CARGA, cargaInicial, conLoGuardado, envioDeCarga, esDePeso, faltaDeCarga, malEscritos, type DatosDeCarga } from "./carga";
 import { CamposDeCarga } from "./CamposDeCarga";
-import { aLocal, kilos, type FichaSolicitud, type FichaViaje, type Opciones, type Revision, type Unidad } from "./tipos";
+import { aLocal, kilos, type FichaSolicitud, type FichaViaje, type Opciones, type Propuesta, type Revision, type Unidad } from "./tipos";
 
-type Datos = DatosDeCarga & { salida: string; fin: string; vehiculo_id: string; remolque_id: string; conductor_id: string; vacio: boolean; precio: string; marcados: string[]; horas: string };
+type Datos = DatosDeCarga & { salida: string; fin: string; vehiculo_id: string; remolque_id: string; conductor_id: string; modalidad: string; tercero_id: string; unidad_tercero: string; costo: string; vacio: boolean; precio: string; marcados: string[]; horas: string };
 type Errores = Partial<Record<keyof Datos, string>>;
 
 /** Nombre del dato en la API, cuando no es el mismo del formulario. */
-const CAMPOS: Record<string, keyof Datos> = { ...CAMPOS_DE_CARGA, fecha_programada: "salida", fecha_fin_estimada: "fin", precio_centimos: "precio" };
+const CAMPOS: Record<string, keyof Datos> = { ...CAMPOS_DE_CARGA, fecha_programada: "salida", fecha_fin_estimada: "fin", precio_centimos: "precio", costo_tercero_centimos: "costo" };
 
 type Props = {
   opciones: Opciones;
@@ -25,17 +25,25 @@ type Props = {
   guardado?: FichaViaje;
   /** De la que nace una orden nueva. */
   solicitud?: FichaSolicitud;
+  propuesta?: Propuesta;
   alGuardar: (v: { id: string; numero: number | null }, programo: boolean) => void;
   alCancelar?: () => void;
 };
 
-function preparar(opciones: Opciones, v?: FichaViaje, s?: FichaSolicitud): Datos {
+const TERCERO = "TERCERIZADO";
+
+function preparar(opciones: Opciones, v?: FichaViaje, s?: FichaSolicitud, p?: Propuesta): Datos {
   const si = (id: string | null | undefined, lista: { id: string }[]) => lista.some((x) => x.id === id) ? id! : "";
   const conPrecio = (tipo: string) => opciones.recargos.some((r) => r.tipo === tipo && r.forma);
   const carga = cargaInicial(opciones, v ?? s);
+  const [salida, fin] = [aLocal(v?.salida ?? null), aLocal(v?.fin ?? null)];
+  // Al soltarla en otro día conserva su hora y lo que dura. Sin hora, se propone las 8 de la mañana.
+  const nueva = p && `${p.dia}T${salida.slice(11) || "08:00"}`;
+  const finNuevo = nueva && salida && fin ? aLocal(new Date(Date.parse(`${nueva}Z`) + Date.parse(`${fin}Z`) - Date.parse(`${salida}Z`) + 5 * 3_600_000).toISOString()) : fin;
   return {
-    ...carga, salida: aLocal(v?.salida ?? null), fin: aLocal(v?.fin ?? null),
-    vehiculo_id: si(v?.vehiculo_id, opciones.vehiculos), remolque_id: si(v?.remolque_id, opciones.remolques), conductor_id: si(v?.conductor_id, opciones.conductores),
+    ...carga, salida: nueva ?? salida, fin: nueva ? finNuevo : fin,
+    vehiculo_id: si(p?.unidad ?? v?.vehiculo_id, opciones.vehiculos), remolque_id: si(v?.remolque_id, opciones.remolques), conductor_id: si(v?.conductor_id, opciones.conductores),
+    modalidad: v?.es_de_tercero && !p ? TERCERO : "PROPIO", tercero_id: si(v?.tercero_id, opciones.terceros), unidad_tercero: v?.es_de_tercero ? v.configuracion ?? "" : "", costo: v?.costo_tercero ? String(v.costo_tercero / 100) : "",
     vacio: v?.vuelve_vacio ?? false, precio: v?.precio_manual ? String(v.precio_manual / 100) : "",
     // Una orden nueva empieza con el recargo de su tipo de carga ya marcado.
     marcados: (v ? v.recargos.map((r) => r.tipo) : opciones.recargos.filter((r) => r.tipo_carga === carga.tipo_carga).map((r) => r.tipo)).filter(conPrecio),
@@ -43,9 +51,9 @@ function preparar(opciones: Opciones, v?: FichaViaje, s?: FichaSolicitud): Datos
   };
 }
 
-export function FormularioDeViaje({ opciones: todas, guardado, solicitud, alGuardar, alCancelar }: Props) {
+export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propuesta, alGuardar, alCancelar }: Props) {
   const opciones = conLoGuardado(todas, guardado ?? solicitud);
-  const [datos, setDatos] = useState(() => preparar(opciones, guardado, solicitud));
+  const [datos, setDatos] = useState(() => preparar(opciones, guardado, solicitud, propuesta));
   const [errores, setErrores] = useState<Errores>({});
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [respuesta, setRespuesta] = useState<{ pedido: string; revision?: Revision; error?: ErrorDeApi }>();
@@ -60,16 +68,20 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, alGuar
   const r = respuesta?.revision;
   const vehiculo = opciones.vehiculos.find((u) => u.id === datos.vehiculo_id);
   const precio = datos.precio.trim() ? aCentimos(datos.precio) || null : undefined;
+  const costo = datos.costo.trim() ? aCentimos(datos.costo) || null : undefined;
+  const deTercero = datos.modalidad === TERCERO;
   const porHora = opciones.recargos.some((x) => x.forma === "HORA" && datos.marcados.includes(x.tipo));
   const horas = /^[1-9]\d{0,2}$/.test(datos.horas.trim()) ? Number(datos.horas) : null;
   const mal: Errores = {
     ...malEscritos(datos, opciones),
     precio: precio === null || (precio ?? 0) > 100_000_000 ? "Escriba el precio en soles, por ejemplo 4,800." : undefined,
+    costo: deTercero && (costo === null || (costo ?? 0) > 100_000_000) ? "Escriba cuánto se le paga en soles, por ejemplo 4,100." : undefined,
     horas: porHora && horas === null ? "Entre 1 y 999, en números enteros." : undefined,
   };
   const envio = {
-    ...envioDeCarga(datos, opciones), salida: datos.salida || null, fin: datos.fin || null, vehiculo_id: datos.vehiculo_id || null, remolque_id: datos.remolque_id || null, conductor_id: datos.conductor_id || null,
-    vuelve_vacio: datos.vacio, precio_centimos: cotizacion ? null : precio ?? null,
+    ...envioDeCarga(datos, opciones), salida: datos.salida || null, fin: datos.fin || null, modalidad_servicio: datos.modalidad,
+    ...(deTercero ? { tercero_id: datos.tercero_id || null, unidad_tercero: datos.unidad_tercero || null, costo_tercero_centimos: costo ?? null } : { vehiculo_id: datos.vehiculo_id || null, remolque_id: datos.remolque_id || null, conductor_id: datos.conductor_id || null, vuelve_vacio: datos.vacio }),
+     precio_centimos: cotizacion ? null : precio ?? null,
     recargos: cotizacion ? [] : datos.marcados.map((tipo) => ({ tipo, horas: opciones.recargos.find((x) => x.tipo === tipo)?.forma === "HORA" ? horas : null })),
     solicitud_id: solicitud?.id ?? null,
   };
@@ -116,8 +128,11 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, alGuar
         ...(esDePeso(opciones, datos.medida) ? !datos.cantidad.trim() && { cantidad: "Escriba el peso de la carga." } : !datos.peso.trim() && { peso: "Escriba el peso de la carga." }),
         ...(!datos.salida && { salida: "Elija cuándo sale." }),
         ...(!datos.fin && { fin: "Elija cuándo termina." }),
-        ...(!datos.vehiculo_id && { vehiculo_id: "Elija la unidad." }),
-        ...(!datos.conductor_id && { conductor_id: "Elija el conductor." }),
+        ...(deTercero ? {
+          ...(!datos.tercero_id && { tercero_id: "Elija al transportista." }),
+          ...(!datos.unidad_tercero && { unidad_tercero: "Elija con qué tipo de unidad irá." }),
+          ...(!datos.costo.trim() && { costo: "Escriba cuánto se le paga al transportista." }),
+        } : { ...(!datos.vehiculo_id && { vehiculo_id: "Elija la unidad." }), ...(!datos.conductor_id && { conductor_id: "Elija el conductor." }) }),
         ...(r?.precio.falta && { [CAMPOS[r.precio.falta.campo] ?? r.precio.falta.campo]: r.precio.falta.mensaje }),
         ...Object.fromEntries((r?.impedimentos ?? []).map((i) => [CAMPOS[i.campo] ?? i.campo, i.mensaje])),
       }),
@@ -159,10 +174,25 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, alGuar
           </div>
         </Tarjeta>
         <Tarjeta>
-          <h3 className="border-b border-linea px-4 py-3 font-bold text-azul">Fechas, unidad y conductor</h3>
+          <h3 className="border-b border-linea px-4 py-3 font-bold text-azul">{deTercero ? "Fechas y transportista" : "Fechas, unidad y conductor"}</h3>
           <div className="grid grid-cols-1 items-start gap-5 p-4 sm:grid-cols-2">
             <Campo etiqueta="Sale" type="datetime-local" min={`${hoy()}T00:00`} {...campo("salida")} />
-            <Campo etiqueta="Termina (estimado)" type="datetime-local" min={datos.salida || `${hoy()}T00:00`} {...campo("fin")} ayuda="Hasta entonces la unidad y el conductor quedan ocupados." />
+            <Campo etiqueta="Termina (estimado)" type="datetime-local" min={datos.salida || `${hoy()}T00:00`} {...campo("fin")} ayuda={deTercero ? undefined : "Hasta entonces la unidad y el conductor quedan ocupados."} />
+            <Selector etiqueta="Quién hace el viaje" className="sm:col-span-2" {...campo("modalidad")}>
+              <option value="PROPIO">Flota propia</option>
+              <option value={TERCERO}>Un transportista contratado</option>
+            </Selector>
+            {deTercero ? <>
+              <Selector etiqueta="Transportista" className="sm:col-span-2" {...campo("tercero_id")} ayuda={opciones.terceros.length ? undefined : "Todavía no hay transportistas activos. Regístrelos en la pestaña «Transportistas»."}>
+                <option value="">Sin elegir</option>
+                {opciones.terceros.map((t) => <option key={t.id} value={t.id}>{t.razon_social}</option>)}
+              </Selector>
+              <Selector etiqueta="Tipo de unidad" {...campo("unidad_tercero")} ayuda="Con ella se busca la tarifa y la carga de la norma.">
+                <option value="">Sin elegir</option>
+                {opciones.unidades_tercero.map((u) => <option key={u} value={u}>{u}</option>)}
+              </Selector>
+              <Campo etiqueta="Se le paga" inputMode="decimal" maxLength={13} autoComplete="off" placeholder="S/ 0.00" {...campo("costo")} ayuda="Por todo el viaje, sin IGV." />
+            </> : <>
             <Selector etiqueta="Tracto o camión" {...campo("vehiculo_id")} ayuda={opciones.vehiculos.length ? undefined : "Todavía no hay unidades activas. Regístrelas en «Unidades y remolques»."}>
               <option value="">Sin asignar</option>
               {opciones.vehiculos.map((u) => opcion("vehiculo_id", u.id, nombreDeUnidad(u)))}
@@ -178,6 +208,7 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, alGuar
             <div className="sm:col-span-2">
               <Casilla checked={datos.vacio} disabled={Boolean(ocupado)} onChange={(e) => cambiar({ vacio: e.target.checked })}>Vuelve vacío: el regreso es parte de este viaje. Si trae carga, haga otra orden</Casilla>
             </div>
+            </>}
           </div>
         </Tarjeta>
         {!cotizacion && (
@@ -223,7 +254,7 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, alGuar
             {!programado && <Boton tono="linea" disabled={bloqueado} cargando={ocupado === "borrador" && "Guardando…"} onClick={() => guardar(false)}>Guardar borrador</Boton>}
             <Boton disabled={bloqueado} cargando={ocupado === "programar" && (programado ? "Guardando…" : "Programando…")} onClick={() => guardar(true)}>{programado ? "Guardar cambios" : "Programar viaje"}</Boton>
           </div>
-          {!programado && <p className="text-sm text-gris">Al programar recibe su número y la unidad y el conductor quedan ocupados. Un borrador no ocupa a nadie.</p>}
+          {!programado && <p className="text-sm text-gris">{deTercero ? "Al programar recibe su número. No ocupa ninguna unidad ni conductor de la empresa." : "Al programar recibe su número y la unidad y el conductor quedan ocupados. Un borrador no ocupa a nadie."}</p>}
         </div>
       </Tarjeta>
     </div>
@@ -247,7 +278,7 @@ function Revisado({ r, vacio, peso }: { r: Revision; vacio: boolean; peso: strin
       {r.configuracion && (
         <dl>
           <Renglon nombre="Configuración" valor={r.configuracion} />
-          <Renglon nombre="Carga útil de la unidad" detalle={peso.trim() ? undefined : "Escriba el peso para compararlo"} valor={kilos(r.carga_util_kg)} />
+          {r.carga_util_kg !== null && <Renglon nombre="Carga útil de la unidad" detalle={peso.trim() ? undefined : "Escriba el peso para compararlo"} valor={kilos(r.carga_util_kg)} />}
           <Renglon nombre="Carga útil según la norma" valor={r.carga_util_norma_kg === null ? "No figura" : kilos(r.carga_util_norma_kg)} />
         </dl>
       )}
@@ -256,9 +287,10 @@ function Revisado({ r, vacio, peso }: { r: Revision; vacio: boolean; peso: strin
         : precio.simulacion ? <Resultado s={precio.simulacion} unidad={r.configuracion ?? "esta unidad"} vacio={vacio} campoDelPrecio="Precio del flete" />
           : (
             <dl>
-              <Renglon nombre="Flete" detalle={`Precio acordado en ${precio.cotizacion}`} valor={soles(precio.flete ?? 0)} />
+              <Renglon nombre="Flete" detalle={precio.cotizacion ? `Precio acordado en ${precio.cotizacion}` : precio.origen === "MANUAL" ? "Precio escrito a mano: fuera de tarifario" : "Según el Tarifario"} valor={soles(precio.flete ?? 0)} />
               {precio.recargos.map((x) => <Renglon key={x.tipo} nombre={x.nombre} valor={soles(x.monto)} />)}
               <Renglon grande nombre="Subtotal sin IGV" valor={soles(precio.subtotal ?? 0)} />
+              {precio.margen_tercero && <Renglon grande nombre="Margen" detalle={`${precio.margen_tercero.porcentaje} % del subtotal, después de pagarle al transportista`} valor={soles(precio.margen_tercero.monto)} />}
             </dl>
           )}
     </>

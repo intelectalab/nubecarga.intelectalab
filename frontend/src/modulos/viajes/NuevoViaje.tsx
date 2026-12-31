@@ -8,14 +8,14 @@ import { avisar } from "@/lib/avisos";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
 import { ConPermiso } from "./ConPermiso";
 import { FormularioDeViaje } from "./FormularioDeViaje";
-import { RUTA, RUTA_SOLICITUDES, type FichaSolicitud, type Opciones } from "./tipos";
+import { RUTA, RUTA_SOLICITUDES, type FichaSolicitud, type Opciones, type Propuesta } from "./tipos";
 
 /** Vacía, o con los datos de una solicitud. */
-export function NuevoViaje({ solicitud }: { solicitud?: string }) {
-  return <ConPermiso para="PROGRAMAR_VIAJES"><Contenido solicitud={solicitud} /></ConPermiso>;
+export function NuevoViaje({ solicitud, propuesta }: { solicitud?: string; /** Donde se soltó en la programación. */ propuesta?: Propuesta }) {
+  return <ConPermiso para="PROGRAMAR_VIAJES"><Contenido solicitud={solicitud} propuesta={propuesta} /></ConPermiso>;
 }
 
-function Contenido({ solicitud }: { solicitud?: string }) {
+function Contenido({ solicitud, propuesta }: { solicitud?: string; propuesta?: Propuesta }) {
   const router = useRouter();
   const [inicio, setInicio] = useState<{ opciones: Opciones; solicitud?: FichaSolicitud }>();
   const [falla, setFalla] = useState<ErrorDeApi>();
@@ -38,7 +38,7 @@ function Contenido({ solicitud }: { solicitud?: string }) {
       {falla && <AvisoDeError error={falla} />}
       {!inicio && !falla && <p role="status" className="text-gris">Cargando el formulario…</p>}
       {inicio && (
-        <FormularioDeViaje opciones={inicio.opciones} solicitud={inicio.solicitud} alGuardar={(v, programo) => {
+        <FormularioDeViaje opciones={inicio.opciones} solicitud={inicio.solicitud} propuesta={propuesta} alGuardar={(v, programo) => {
           avisar(programo ? `Se programó la orden ${v.numero}.` : "Se guardó el borrador.");
           router.replace(`${RUTA}/${v.id}`);
         }} />

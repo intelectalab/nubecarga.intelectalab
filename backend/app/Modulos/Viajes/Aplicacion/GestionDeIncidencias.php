@@ -51,8 +51,8 @@ final class GestionDeIncidencias
                 throw new ErrorDeNegocio('FALTA_UN_DATO', 'El viaje ya descargó. Escriba cuándo volvió a moverse la unidad.', 422, 'retomo');
             }
             // Quién iba en ese momento, aunque después se haya cambiado.
-            $a = AsignacionDeViaje::where('viaje_id', $v->id)->where('desde', '<=', $datos['fecha'])->orderByDesc('desde')->firstOrFail();
-            $i = $this->crear(['viaje_id' => $v->id, 'vehiculo_id' => $a->vehiculo_id, 'conductor_id' => $a->conductor_id, 'tipo' => $datos['tipo'], 'fecha_hora' => $datos['fecha'], 'ubicacion' => $datos['ubicacion'],
+            $a = $v->esDeTercero() ? null : AsignacionDeViaje::where('viaje_id', $v->id)->where('desde', '<=', $datos['fecha'])->orderByDesc('desde')->firstOrFail();
+            $i = $this->crear(['viaje_id' => $v->id, 'vehiculo_id' => $a?->vehiculo_id, 'conductor_id' => $a?->conductor_id, 'tipo' => $datos['tipo'], 'fecha_hora' => $datos['fecha'], 'ubicacion' => $datos['ubicacion'],
                 'descripcion' => $datos['descripcion'], 'detuvo_el_viaje' => $datos['detuvo'], 'retomo_en' => $datos['retomo'], 'registrada_por' => $actor->id]);
             $this->actualizarViaje($v);
             $this->anotar('REGISTRO_INCIDENCIA', $v, $i, ['que' => $i->tipo->nombre(), 'cuando' => Disponibilidad::hora($i->fecha_hora), 'lugar' => $i->ubicacion, 'descripcion' => $i->descripcion,

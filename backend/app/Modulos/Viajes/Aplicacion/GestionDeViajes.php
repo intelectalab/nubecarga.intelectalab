@@ -18,22 +18,27 @@ use App\Modulos\Viajes\Dominio\EstadoDeViaje;
 use App\Modulos\Viajes\Infraestructura\Disponibilidad;
 use App\Modulos\Viajes\Infraestructura\Modelos\AsignacionDeViaje;
 use App\Modulos\Viajes\Infraestructura\Modelos\SolicitudDeFlete;
+use App\Modulos\Viajes\Infraestructura\Modelos\TerceroTransportista;
 use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /** Guardar, programar y corregir órdenes de viaje antes de que salgan (doc 07). */
 final class GestionDeViajes
 {
-    /** Lo que hace falta para programar, y cómo se pide. */
+    /** Lo que hace falta para programar, y cómo se pide. Después, lo propio de cada modalidad. */
     private const OBLIGATORIOS = [
         'peso_canonico_kg' => 'Escriba el peso de la carga.',
         'origen_direccion' => 'Escriba la dirección donde se recoge la carga.',
         'destino_direccion' => 'Escriba la dirección donde se entrega.',
         'fecha_programada' => 'Elija cuándo sale.',
         'fecha_fin_estimada' => 'Elija cuándo termina el viaje.',
-        'vehiculo_id' => 'Elija la unidad.',
-        'conductor_id' => 'Elija el conductor.',
+    ];
+
+    private const POR_MODALIDAD = [
+        'PROPIO' => ['vehiculo_id' => 'Elija la unidad.', 'conductor_id' => 'Elija el conductor.'],
+        'TERCERIZADO' => ['tercero_id' => 'Elija al transportista.', 'unidad_tercero' => 'Elija con qué tipo de unidad irá.', 'costo_tercero_centimos' => 'Escriba cuánto se le paga al transportista.'],
     ];
 
     public function __construct(private readonly RevisionDeViaje $revision, private readonly Disponibilidad $disponibilidad, private readonly Auditoria $auditoria, private readonly ContextoTenant $contexto) {}
@@ -49,13 +54,43 @@ final class GestionDeViajes
     }
 
     /**
-     * @param  array<string, mixed>  $datos  ya validados: Viaje::DATOS más precio_centimos y recargos
+     * @param  array<string, mixed>  $datos  ya validados: Viaje::DATOS más unidad_tercero, precio_centimos y recargos
      * @param  int|null  $subtotalVisto  el precio que la persona tenía en pantalla: con otro no se programa
      */
     public function guardar(?string $id, array $datos, ?string $solicitudId, bool $programar, ?int $subtotalVisto, Request $request): Viaje
     {
         return $this->disponibilidad->sinCruces(fn (): Viaje => $this->guardarDentro($id, $datos, $solicitudId, $programar, $subtotalVisto, $request),
             'Otra persona acaba de asignar esa unidad o ese conductor en las mismas fechas. Elija otro.');
+    }
+
+    /**
+     * Mover una orden programada a otra unidad, conductor o salida, con las mismas reglas que al editarla. Dura lo mismo.
+     *
+     * @param  array{fecha_programada: CarbonImmutable, vehiculo_id: string, remolque_id: ?string, conductor_id: string}  $cambio
+     */
+    public function mover(string $id, array $cambio, ?int $subtotalVisto, Request $request): void
+    {
+        $this->disponibilidad->sinCruces(function () use ($id, $cambio, $subtotalVisto, $request): void {
+            $this->guardarDentro($id, $this->conCambio($this->buscar($request->user(), $id), $cambio), null, true, $subtotalVisto, $request);
+        }, 'Otra persona acaba de asignar esa unidad o ese conductor en las mismas fechas. Elija otro.');
+    }
+
+    /** @return array{Viaje, array<string, mixed>} la orden como está y la revisión de cómo quedaría, con su «fin» */
+    public function revisarCambio(Usuario $actor, string $id, array $cambio): array
+    {
+        $v = Viaje::query()->visiblePara($actor)->findOrFail($id);
+        $datos = $this->conCambio($v, $cambio);
+
+        return [$v, $this->revision->revisar($actor, $datos, Ruta::withTrashed()->findOrFail($v->ruta_id)->km_reales, $v->solicitud?->cotizacion, $v->id) + ['fin' => $datos['fecha_fin_estimada']]];
+    }
+
+    private function conCambio(Viaje $v, array $cambio): array
+    {
+        if ($v->estado !== EstadoDeViaje::Programado || $v->esDeTercero()) {
+            throw new ErrorDeNegocio('ESTADO_NO_PERMITE', $v->esDeTercero() ? "La {$v->nombre()} la hace otro transportista. Cámbiela desde su ficha." : "La {$v->nombre()} está en «{$v->estado->nombre()}» y ya no se puede mover.", 409);
+        }
+
+        return $v->paraRevisar($cambio + ['fecha_fin_estimada' => $cambio['fecha_programada']->addSeconds((int) $v->fecha_programada->diffInSeconds($v->fecha_fin_estimada))]);
     }
 
     private function guardarDentro(?string $id, array $datos, ?string $solicitudId, bool $programar, ?int $subtotalVisto, Request $request): Viaje
@@ -89,7 +124,7 @@ final class GestionDeViajes
         $v->fill($datos);
         $v->forceFill([
             'solicitud_id' => $solicitud?->id, 'km' => $ruta->km_reales, 'tramo_anexo_ii_id' => $ruta->tramo_anexo_ii_id,
-            'configuracion' => $r['combinacion']?->codigo, 'carga_util_kg' => $r['combinacion']?->cargaUtilKg, 'carga_util_nominal_kg' => $r['carga_norma'],
+            'configuracion' => $r['configuracion'], 'carga_util_kg' => $r['combinacion']?->cargaUtilKg, 'carga_util_nominal_kg' => $r['carga_norma'],
             'origen_precio' => $r['precio']['origen'], 'tarifa_id' => $r['precio']['tarifa_id'], 'flete_centimos' => $r['precio']['flete'], 'recargos' => $r['precio']['recargos'], 'subtotal_centimos' => $r['precio']['subtotal'],
         ]);
         if ($programar && ! $yaProgramado) {
@@ -98,9 +133,14 @@ final class GestionDeViajes
             $v->forceFill(['numero' => 1 + (int) Viaje::withTrashed()->max('numero'), 'estado' => EstadoDeViaje::Programado, 'programado_por' => $actor->id, 'programado_en' => now()]);
         }
         $v->save();
-        if ($programar) {
+        if ($programar && $v->esDeTercero()) {
+            // Si iba con flota propia, la unidad y el conductor quedan libres.
+            AsignacionDeViaje::where('viaje_id', $v->id)->delete();
+        } elseif ($programar) {
             // Antes de salir hay una sola asignación y se corrige; en ruta, cada cambio abre otra.
             AsignacionDeViaje::updateOrCreate(['viaje_id' => $v->id], $v->only(['vehiculo_id', 'remolque_id', 'conductor_id']) + ['desde' => $v->fecha_programada, 'hasta' => $v->fecha_fin_estimada]);
+        }
+        if ($programar) {
             $foto = $this->foto($v);
             if ($antes !== $foto) {
                 $this->auditoria->registrar($yaProgramado ? 'MODIFICO' : 'PROGRAMO_VIAJE', 'viaje', $v->id, $actor->id, $antes, $foto, $request);
@@ -129,7 +169,7 @@ final class GestionDeViajes
 
     private function exigirCompleto(array $datos, array $r, ?int $subtotalVisto): void
     {
-        foreach (self::OBLIGATORIOS as $campo => $mensaje) {
+        foreach (self::OBLIGATORIOS + self::POR_MODALIDAD[$datos['modalidad_servicio']] as $campo => $mensaje) {
             if ($datos[$campo] === null) {
                 throw new ErrorDeNegocio('FALTA_UN_DATO', $mensaje, 422, $campo);
             }
@@ -149,7 +189,7 @@ final class GestionDeViajes
     /** Un borrador se guarda aunque la unidad esté ocupada, pero no con una que no es de la empresa. */
     private function exigirQueExistan(array $datos): void
     {
-        foreach (['vehiculo_id' => [Vehiculo::class, 'La unidad'], 'remolque_id' => [Remolque::class, 'La carreta'], 'conductor_id' => [Conductor::class, 'El conductor']] as $campo => [$modelo, $que]) {
+        foreach (['vehiculo_id' => [Vehiculo::class, 'La unidad'], 'remolque_id' => [Remolque::class, 'La carreta'], 'conductor_id' => [Conductor::class, 'El conductor'], 'tercero_id' => [TerceroTransportista::class, 'El transportista']] as $campo => [$modelo, $que]) {
             if ($datos[$campo] !== null && ! $modelo::withTrashed()->whereKey($datos[$campo])->exists()) {
                 throw new ErrorDeNegocio('NO_EXISTE', "{$que} que eligió no existe. Elija otra opción de la lista.", 422, $campo);
             }
@@ -182,8 +222,9 @@ final class GestionDeViajes
 
         return [
             'nombre' => $v->nombre(), 'cliente' => Cliente::withTrashed()->whereKey($v->cliente_id)->value('razon_social'), 'ruta' => Ruta::withTrashed()->whereKey($v->ruta_id)->value('nombre'),
-            'unidad' => $placas === [] ? null : implode(' + ', array_map(Placa::mostrar(...), $placas)),
-            'conductor' => $v->conductor_id ? Conductor::withTrashed()->find($v->conductor_id)?->nombreCompleto() : null,
+            ...($v->esDeTercero()
+                ? ['tercero' => $v->tercero_id ? TerceroTransportista::withTrashed()->whereKey($v->tercero_id)->value('razon_social') : null, 'unidad' => $v->configuracion, 'costo_tercero' => $v->costo_tercero_centimos]
+                : ['unidad' => $placas === [] ? null : implode(' + ', array_map(Placa::mostrar(...), $placas)), 'conductor' => $v->conductor_id ? Conductor::withTrashed()->find($v->conductor_id)?->nombreCompleto() : null]),
             'salida' => $v->fecha_programada ? Disponibilidad::hora($v->fecha_programada) : null, 'fin' => $v->fecha_fin_estimada ? Disponibilidad::hora($v->fecha_fin_estimada) : null,
             'tipo_carga' => $v->tipo_carga, 'peso' => $v->peso_canonico_kg, 'origen' => $v->origen_direccion, 'destino' => $v->destino_direccion, 'flete' => $v->subtotal_centimos,
         ];

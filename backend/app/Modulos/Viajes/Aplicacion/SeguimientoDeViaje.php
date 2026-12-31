@@ -60,8 +60,12 @@ final class SeguimientoDeViaje
                 $v->forceFill(['estado' => EstadoDeViaje::Descargado]);
             }
             $v->save();
-            $this->ajustarOcupacion($v, $tipo, $datos['fecha']);
-            if ($tipo->llevaOdometro()) {
+            if ($v->esDeTercero()) {
+                $datos['odometro'] = null; // Sus kilómetros no son de la flota propia.
+            } else {
+                $this->ajustarOcupacion($v, $tipo, $datos['fecha']);
+            }
+            if ($tipo->llevaOdometro() && ! $v->esDeTercero()) {
                 $this->anotarOdometro($v, $tipo, $datos['odometro']);
             }
             $hito = $anterior ?? new Hito(['viaje_id' => $v->id, 'tipo' => $tipo]);
@@ -82,6 +86,9 @@ final class SeguimientoDeViaje
             $v = self::buscar($actor, $id);
             if (! $v->estado->vaEnCamino()) {
                 throw new ErrorDeNegocio('ESTADO_NO_PERMITE', "La {$v->nombre()} está en «{$v->estado->nombre()}». El conductor se cambia aquí solo mientras el viaje está en ruta.", 409);
+            }
+            if ($v->esDeTercero()) {
+                throw new ErrorDeNegocio('ES_DE_TERCERO', 'El conductor lo pone el transportista contratado: no se cambia aquí.', 409);
             }
             $actual = $this->asignacion($v);
             if ($conductorId === $actual->conductor_id) {
@@ -125,16 +132,16 @@ final class SeguimientoDeViaje
             if ($fin <= now()) {
                 throw new ErrorDeNegocio('FECHA_NO_VALIDA', 'La nueva hora estimada debe ser después de este momento.', 422, 'fin');
             }
-            $a = $this->asignacion($v);
-            $ocupados = $this->disponibilidad->ocupados($actor, $a->desde, $fin, $v->id);
-            foreach (['vehiculo_id' => 'La unidad', 'remolque_id' => 'La carreta', 'conductor_id' => 'El conductor'] as $campo => $que) {
+            $a = $v->esDeTercero() ? null : $this->asignacion($v);
+            $ocupados = $a === null ? [] : $this->disponibilidad->ocupados($actor, $a->desde, $fin, $v->id);
+            foreach ($a === null ? [] : ['vehiculo_id' => 'La unidad', 'remolque_id' => 'La carreta', 'conductor_id' => 'El conductor'] as $campo => $que) {
                 if ($a->{$campo} !== null && isset($ocupados[$campo][$a->{$campo}])) {
                     throw new ErrorDeNegocio('YA_OCUPADO', "{$que} tiene otro viaje {$ocupados[$campo][$a->{$campo}]}. Reprograme esa orden antes de alargar esta.", 409, 'fin');
                 }
             }
             $antes = ['nombre' => $v->nombre(), 'fin' => Disponibilidad::hora($v->fecha_fin_estimada)];
             $v->fill(['fecha_fin_estimada' => $fin])->save();
-            $a->update(['hasta' => $fin]);
+            $a?->update(['hasta' => $fin]);
             $this->auditoria->registrar('MODIFICO', 'viaje', $v->id, $actor->id, $antes, ['nombre' => $v->nombre(), 'fin' => Disponibilidad::hora($fin)], $request);
         }, self::CHOCA);
     }
@@ -305,7 +312,7 @@ final class SeguimientoDeViaje
     /** Para volver a revisarlo con otra fecha. El precio ya está fijado: no se vuelve a calcular. */
     private function datosDe(Viaje $v, CarbonImmutable $desde): array
     {
-        return ['fecha_programada' => $desde] + $v->only(Viaje::DATOS) + ['precio_centimos' => $v->flete_centimos, 'recargos' => []];
+        return $v->paraRevisar(['fecha_programada' => $desde, 'precio_centimos' => $v->flete_centimos, 'recargos' => []]);
     }
 
     private function foto(Viaje $v, Hito $h, ?int $odometro): array

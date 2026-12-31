@@ -21,21 +21,40 @@ class Viaje extends Model
 
     /** Lo que se escribe. El precio, las capacidades, el número y el estado los pone el servidor. */
     public const DATOS = ['sucursal_id', 'cliente_id', 'ruta_id', 'origen_ubigeo', 'origen_direccion', 'destino_ubigeo', 'destino_direccion', 'tipo_carga', 'descripcion_carga', 'cantidad_declarada', 'unidad_medida', 'peso_canonico_kg',
-        'vuelve_vacio', 'fecha_programada', 'fecha_fin_estimada', 'vehiculo_id', 'remolque_id', 'conductor_id'];
+        'vuelve_vacio', 'fecha_programada', 'fecha_fin_estimada', 'vehiculo_id', 'remolque_id', 'conductor_id', 'modalidad_servicio', 'tercero_id', 'costo_tercero_centimos'];
 
     protected $fillable = self::DATOS;
 
-    protected $attributes = ['estado' => 'BORRADOR', 'moneda' => 'PEN'];
+    protected $attributes = ['estado' => 'BORRADOR', 'moneda' => 'PEN', 'modalidad_servicio' => 'PROPIO'];
 
     protected $casts = [
         'numero' => 'integer', 'estado' => EstadoDeViaje::class, 'km' => 'integer', 'cantidad_declarada' => 'float', 'peso_canonico_kg' => 'integer', 'vuelve_vacio' => 'boolean',
         'fecha_programada' => 'immutable_datetime', 'fecha_fin_estimada' => 'immutable_datetime', 'programado_en' => 'datetime', 'anulado_en' => 'datetime',
-        'carga_util_kg' => 'integer', 'carga_util_nominal_kg' => 'integer', 'flete_centimos' => 'integer', 'recargos' => 'array', 'subtotal_centimos' => 'integer',
+        'carga_util_kg' => 'integer', 'carga_util_nominal_kg' => 'integer', 'flete_centimos' => 'integer', 'recargos' => 'array', 'subtotal_centimos' => 'integer', 'costo_tercero_centimos' => 'integer',
     ];
 
     public function nombre(): string
     {
         return $this->numero === null ? 'Orden en borrador' : "Orden {$this->numero}";
+    }
+
+    /** Lo hace otro transportista: no ocupa unidad ni conductor propios. */
+    public function esDeTercero(): bool
+    {
+        return $this->modalidad_servicio === 'TERCERIZADO';
+    }
+
+    /**
+     * Lo guardado, como lo espera la revisión.
+     *
+     * @param  array<string, mixed>  $cambios
+     */
+    public function paraRevisar(array $cambios = []): array
+    {
+        return $cambios + $this->only(self::DATOS) + [
+            'unidad_tercero' => $this->esDeTercero() ? $this->configuracion : null, 'precio_centimos' => $this->origen_precio === 'MANUAL' ? $this->flete_centimos : null,
+            'recargos' => array_map(fn (array $x) => ['tipo' => $x['tipo'], 'horas' => $x['horas'] ?? null], $this->recargos ?? []),
+        ];
     }
 
     public function solicitud(): BelongsTo

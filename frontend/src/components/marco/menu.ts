@@ -16,6 +16,7 @@ export const MI_CUENTA = "/panel/mi-cuenta";
  */
 const GRUPOS: Grupo[] = [
   { nombre: "Operación", icono: Route, entradas: [
+    { ruta: "/panel/programacion", nombre: "Programación", permiso: "PROGRAMAR_VIAJES" },
     { ruta: "/panel/viajes", nombre: "Órdenes de viaje", permiso: "VER_VIAJES" },
   ] },
   { nombre: "Flota", icono: Truck, entradas: [

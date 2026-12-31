@@ -24,7 +24,7 @@ final class ConsultaDeAuditoria
                 ->orWhere(fn (Builder $c) => $c->where('entidad', 'usuario')->where('entidad_id', $id)));
         }
         if ($grupo = $filtros['grupo'] ?? null) {
-            $entidad = ['SUCURSALES' => ['sucursal'], 'CLIENTES' => ['cliente'], 'UNIDADES' => ['vehiculo', 'remolque'], 'CONDUCTORES' => ['conductor'], 'RUTAS' => ['ruta'], 'TARIFAS' => ['tarifa', 'recargo', 'costo_km'], 'COTIZACIONES' => ['cotizacion', 'datos_documento'], 'VIAJES' => ['viaje', 'solicitud_flete'], 'DOCUMENTOS' => ['documento_adjunto']][$grupo] ?? null;
+            $entidad = ['SUCURSALES' => ['sucursal'], 'CLIENTES' => ['cliente'], 'UNIDADES' => ['vehiculo', 'remolque'], 'CONDUCTORES' => ['conductor'], 'RUTAS' => ['ruta'], 'TARIFAS' => ['tarifa', 'recargo', 'costo_km'], 'COTIZACIONES' => ['cotizacion', 'datos_documento'], 'VIAJES' => ['viaje', 'solicitud_flete', 'tercero_transportista'], 'DOCUMENTOS' => ['documento_adjunto']][$grupo] ?? null;
             $entidad !== null
                 ? $consulta->whereIn('entidad', $entidad)
                 : $consulta->where(fn (Builder $c) => $c->whereIn('accion', Accion::delGrupo($grupo))
