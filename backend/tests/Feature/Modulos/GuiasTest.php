@@ -40,7 +40,15 @@ final class GuiasTest extends CasoConBase
 
     private function orden(array $cambios = []): string
     {
-        return $this->programar($cambios + ['destinatario' => 'CLIENTE', 'bultos' => 560])->assertCreated()->json('data.id');
+        $id = $this->programar($cambios + ['destinatario' => 'CLIENTE', 'bultos' => 560])->assertCreated()->json('data.id');
+        $this->sustentar($id)->assertOk();
+
+        return $id;
+    }
+
+    private function sustentar(string $id, ?array $documentos = null, bool $sinGuia = false): TestResponse
+    {
+        return $this->pedir('PUT', "/viajes/{$id}/documentos-relacionados", ['documentos' => $documentos ?? [['tipo' => '09', 'numero' => 't001 - 77']], 'remitente_sin_guia' => $sinGuia]);
     }
 
     private function emitir(string $id, array $datos = [], ?string $clave = null): TestResponse
@@ -72,15 +80,15 @@ final class GuiasTest extends CasoConBase
     {
         $this->precios();
         $id = $this->orden(['remitente' => 'OTRO', 'remitente_tipo_documento' => 'RUC', 'remitente_numero_documento' => $this->ruc(), 'remitente_nombre' => '  Agro   Pisco SAC ']);
-        $r = $this->pedir('GET', "/viajes/{$id}/guia")->assertOk()->assertJsonPath('data.impedimento', null)->assertJsonPath('data.faltan', [])->assertJsonPath('data.avisos', [])->assertJsonPath('data.de_prueba', true);
+        $r = $this->pedir('GET', "/viajes/{$id}/guia")->assertOk()->assertJsonPath('data.impedimento', null)->assertJsonPath('data.faltan', [])->assertJsonCount(2, 'data.avisos')->assertJsonPath('data.de_prueba', true);
         $r->assertJsonPath('data.contenido.remitente', ['tipo_documento' => 'RUC', 'numero_documento' => $this->ruc(), 'nombre' => 'Agro Pisco SAC'])
             ->assertJsonPath('data.contenido.destinatario.nombre', 'Minera Sur SAC')->assertJsonPath('data.contenido.partida.direccion', 'Av. Argentina 1200')->assertJsonPath('data.contenido.partida.ubigeo', '150103')
-            ->assertJsonPath('data.contenido.vehiculo', ['placa' => 'V2J-841', 'carreta' => 'R1T-882', 'configuracion' => 'T3S3'])->assertJsonPath('data.contenido.conductor.licencia', '1')
+            ->assertJsonPath('data.contenido.vehiculo', ['placa' => 'V2J-841', 'habilitacion' => null, 'carreta' => 'R1T-882', 'habilitacion_carreta' => null, 'configuracion' => 'T3S3'])->assertJsonPath('data.contenido.conductor.licencia', '1')
             ->assertJsonPath('data.contenido.carga', ['descripcion' => 'Cemento', 'peso_kg' => 28000, 'bultos' => 560]);
 
         $this->emitir($id)->assertCreated()->assertJsonPath('data.estado', 'ACEPTADA')->assertJsonPath('data.numero', 'PRUE-1')->assertJsonPath('data.prueba', true);
         $this->pedir('GET', '/viajes')->assertJsonPath('data.0.guia', 'PRUE-1');
-        $this->pedir('GET', "/viajes/{$id}/guia")->assertJsonPath('data.se_anula', true)->assertJsonPath('data.contenido.orden', 1);
+        $this->pedir('GET', "/viajes/{$id}/guia")->assertJsonPath('data.baja', ['causa' => 'ANTES_DE_SALIR', 'impide' => null])->assertJsonPath('data.contenido.orden', 1);
         // Aunque alguien mande otro número, vale el de la guía emitida.
         $this->salir($id, ['guia_numero' => 'V001-999'])->assertOk();
         $this->pedir('GET', "/viajes/{$id}/seguimiento")->assertJsonPath('data.guia.numero', 'PRUE-1')->assertJsonPath('data.guia.emitida.estado', 'ACEPTADA');
@@ -117,11 +125,12 @@ final class GuiasTest extends CasoConBase
         $this->precios();
         $id = $this->programar(['descripcion_carga' => null])->assertCreated()->json('data.id');
         $r = $this->pedir('GET', "/viajes/{$id}/guia")->assertOk();
-        $this->assertCount(2, $r->json('data.faltan'));
-        $this->assertCount(1, $r->json('data.avisos'));
+        $this->assertCount(3, $r->json('data.faltan'));
+        $this->assertCount(3, $r->json('data.avisos'));
         $this->emitir($id)->assertUnprocessable()->assertJsonPath('error.codigo', 'FALTAN_DATOS');
 
         $completa = $this->datos(['destinatario' => 'CLIENTE']);
+        $this->sustentar($id)->assertOk();
         $this->pedir('PUT', "/viajes/{$id}", $completa)->assertOk();
         $vista = $this->pedir('GET', "/viajes/{$id}/guia")->json('data.huella');
         $this->pedir('PUT', "/viajes/{$id}", ['destino_direccion' => 'Otra puerta'] + $completa)->assertOk();
@@ -223,14 +232,16 @@ final class GuiasTest extends CasoConBase
     }
 
     #[Test]
-    public function una_guia_de_verdad_no_se_anula_todavia_y_la_base_impide_cambiar_lo_emitido(): void
+    public function una_guia_de_verdad_pide_cuando_se_dio_de_baja_y_la_base_impide_cambiar_lo_emitido(): void
     {
         $this->precios();
         $id = $this->orden();
         $emisor = $this->queContesta(new Respuesta(EstadoDeGuia::Aceptada, 'x', 'T001', 1));
         $this->app->bind(EmisorDeGuias::class, fn () => $emisor);
         $guia = $this->emitir($id)->assertCreated()->assertJsonPath('data.prueba', false)->json('data.id');
-        $this->pedir('POST', "/guias/{$guia}/anulacion", ['motivo' => 'x'])->assertConflict()->assertJsonPath('error.codigo', 'AUN_NO_SE_ANULA');
+        $this->pedir('POST', "/guias/{$guia}/anulacion", ['motivo' => 'x'])->assertUnprocessable()->assertJsonPath('error.campo', 'fecha');
+        $this->pedir('POST', "/guias/{$guia}/anulacion", ['motivo' => 'x', 'fecha' => '2027-03-10T11:00'])->assertUnprocessable()->assertJsonPath('error.campo', 'fecha');
+        $this->pedir('POST', "/guias/{$guia}/anulacion", ['motivo' => 'x', 'fecha' => '2027-03-10T13:00'])->assertUnprocessable()->assertJsonPath('error.campo', 'fecha');
         foreach (["contenido = '{}'", 'numero = 5', "estado = 'PENDIENTE_ENVIO'", 'prueba = true', "mensaje_sunat = 'x'"] as $cambio) {
             try {
                 $this->en(null, fn () => DB::transaction(fn () => DB::statement("UPDATE guia_remision SET {$cambio}")));

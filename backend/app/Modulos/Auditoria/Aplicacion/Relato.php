@@ -43,6 +43,7 @@ final class Relato
         'unidad' => 'Unidad', 'salida' => 'Salida', 'fin' => 'Fin estimado', 'peso' => 'Peso', 'fecha_requerida' => 'La necesita', 'origen' => 'Se recoge en', 'destino' => 'Se entrega en', 'flete' => 'Flete sin IGV', 'cotizacion' => 'Cotización', 'motivo' => 'Motivo',
         'paso' => 'Paso', 'incidencia' => 'Incidencia', 'que' => 'Qué fue', 'cuando' => 'Cuándo', 'lugar' => 'Dónde', 'odometro' => 'Odómetro', 'descripcion' => 'Detalle', 'retomo' => 'Retomó el viaje',
         'remitente' => 'Envía', 'destinatario' => 'Recibe', 'bultos' => 'Bultos', 'prueba' => 'De prueba, sin validez', 'intento' => 'Intento', 'respuesta' => 'Respuesta',
+        'documentos' => 'Documentos de la carga', 'remitente_sin_guia' => 'El remitente no está obligado a emitir guía', 'registro_mtc' => 'Registro del MTC', 'evento' => 'Qué cambió', 'baja' => 'Baja en SUNAT',
         'guia' => 'Guía', 'guia_excepcion' => 'Sale sin guía porque', 'observacion' => 'Observación', 'responsable' => 'Por causa de', 'costo_total' => 'Costo',
         'logo' => 'Logo', 'correo' => 'Correo', 'condiciones' => 'Condiciones',
         'todas_las_sucursales' => 'Todas las sucursales', 'sucursales' => 'Sucursales',

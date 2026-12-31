@@ -40,9 +40,9 @@ final class ListaDeGuiasController
         $filtros = $this->filtros($request);
 
         return Lista::responder($this->lista->consulta($request->user(), $filtros), $filtros, fn (Guia $g) => [
-            'id' => $g->id, 'viaje_id' => $g->viaje_id, 'numero' => $g->nombre(), 'tipo' => self::TIPOS[$g->tipo], 'orden' => $g->orden_numero, 'cliente' => $g->cliente_nombre, 'ruta' => $g->ruta_nombre,
+            'id' => $g->id, 'viaje_id' => $g->viaje_id, 'numero' => $g->nombre(), 'tipo' => self::tipo($g), 'orden' => $g->orden_numero, 'cliente' => $g->cliente_nombre, 'ruta' => $g->ruta_nombre,
             'unidad' => $g->vehiculo_placa ? Placa::mostrar($g->vehiculo_placa) : null, 'carreta' => $g->remolque_placa ? Placa::mostrar($g->remolque_placa) : null,
-            'emitida' => $g->fecha_emision->toIso8601String(), 'estado' => $g->estado->value, 'prueba' => $g->prueba, 'intentos' => $g->intentos,
+            'emitida' => $g->evento !== null && $g->numero === null ? null : $g->fecha_emision->toIso8601String(), 'estado' => $g->estado->value, 'por_evento' => $g->evento !== null, 'prueba' => $g->prueba, 'intentos' => $g->intentos,
             'rechazo' => $g->estado === EstadoDeGuia::Rechazada ? "Código {$g->codigo_respuesta_sunat}: {$g->mensaje_sunat}" : null,
         ]);
     }
@@ -70,14 +70,16 @@ final class ListaDeGuiasController
         return LibroExcel::descargar(
             "guias-de-remision-{$hoy->format('Y-m-d')}.xlsx", 'Guías de remisión',
             "{$actor->tenant->nombre()}, {$hoy->format('d/m/Y H:i')}. ".($filas->count() === 1 ? '1 guía' : "{$filas->count()} guías").'.'.($filas->contains('prueba', true) ? ' Las de prueba no tienen validez.' : ''),
-            ['Documento' => 18, 'Tipo' => 16, 'Orden' => 10, 'Cliente' => 38, 'Ruta' => 34, 'Unidad' => 14, 'Carreta' => 14, 'Emitida' => 20, 'Inicio del traslado' => 20, 'Estado' => 16, 'Respuesta' => 50, 'Emitida por' => 26, 'Validez' => 18],
+            ['Documento' => 18, 'Tipo' => 34, 'Orden' => 10, 'Cliente' => 38, 'Ruta' => 34, 'Unidad' => 14, 'Carreta' => 14, 'Emitida' => 20, 'Inicio del traslado' => 20, 'Estado' => 16, 'Respuesta' => 50, 'Emitida por' => 26, 'Validez' => 32],
             $filas->map(fn (Guia $g) => [
-                $g->nombre() ?? 'Sin número', self::TIPOS[$g->tipo], $g->orden_numero, $g->cliente_nombre, $g->ruta_nombre, $g->vehiculo_placa ? Placa::mostrar($g->vehiculo_placa) : null, $g->remolque_placa ? Placa::mostrar($g->remolque_placa) : null,
-                $hora($g->fecha_emision), $hora($g->fecha_inicio_traslado),
-                new Marca($g->estado->nombre(), match ($g->estado) {
-                    EstadoDeGuia::Aceptada => 'ok', EstadoDeGuia::Pendiente => 'alerta', EstadoDeGuia::Rechazada => 'critico', default => 'neutro'
+                $g->nombre() ?? 'Sin número', self::tipo($g), $g->orden_numero, $g->cliente_nombre, $g->ruta_nombre, $g->vehiculo_placa ? Placa::mostrar($g->vehiculo_placa) : null, $g->remolque_placa ? Placa::mostrar($g->remolque_placa) : null,
+                $hora($g->evento !== null && $g->numero === null ? null : $g->fecha_emision), $hora($g->fecha_inicio_traslado),
+                new Marca($g->evento !== null && $g->estado === EstadoDeGuia::Anulada ? 'No corresponde' : $g->estado->nombre(), match ($g->estado) {
+                    EstadoDeGuia::Aceptada => 'ok', EstadoDeGuia::Pendiente, EstadoDeGuia::Borrador => 'alerta', EstadoDeGuia::Rechazada => 'critico', default => 'neutro'
                 }),
-                $g->estado === EstadoDeGuia::Rechazada ? "{$g->codigo_respuesta_sunat}: {$g->mensaje_sunat}" : $g->motivo_anulacion, $g->autor_nombre, $g->prueba ? 'Prueba, sin validez' : 'Emitida ante SUNAT',
+                $g->estado === EstadoDeGuia::Rechazada ? "{$g->codigo_respuesta_sunat}: {$g->mensaje_sunat}" : $g->motivo_anulacion, $g->autor_nombre, $g->prueba ? 'Prueba, sin validez' : match (true) {
+                    $g->evento === null => 'Emitida ante SUNAT', $g->estado === EstadoDeGuia::Aceptada => 'Emitida en SUNAT, anotada aquí', default => null
+                },
             ]),
         );
     }
@@ -91,7 +93,7 @@ final class ListaDeGuiasController
 
     public function descargar(Request $request, string $id, string $archivo): Response
     {
-        $guia = $this->lista->suyas($request->user())->findOrFail($id);
+        $guia = $this->lista->suyas($request->user())->where('tipo', 'TRANSPORTISTA')->findOrFail($id);
         $archivo = ArchivoDeGuia::from($archivo);
         $contenido = $this->archivos->contenido($guia, $archivo);
         $this->auditoria->registrar('DESCARGO_GUIA', 'guia_remision', $guia->id, $request->user()->id, despues: ['nombre' => "Orden {$guia->contenido['orden']}", 'guia' => $guia->nombre(), 'archivo' => $archivo->nombre($guia->nombre())], request: $request);
@@ -103,7 +105,7 @@ final class ListaDeGuiasController
     public function descargarVarias(Request $request): BinaryFileResponse
     {
         $actor = $request->user();
-        $guias = $this->lista->consulta($actor, $this->filtros($request))->where('guia_remision.estado', EstadoDeGuia::Aceptada)->limit(self::MAXIMO_POR_DESCARGA + 1)->get();
+        $guias = $this->lista->consulta($actor, $this->filtros($request))->where('guia_remision.tipo', 'TRANSPORTISTA')->where('guia_remision.estado', EstadoDeGuia::Aceptada)->limit(self::MAXIMO_POR_DESCARGA + 1)->get();
         if ($guias->isEmpty()) {
             throw new ErrorDeNegocio('SIN_GUIAS', 'No hay guías aceptadas en lo que muestra la lista. Cambie los filtros.', 409);
         }
@@ -128,6 +130,11 @@ final class ListaDeGuiasController
 
         return (new BinaryFileResponse($ruta, 200, ['Content-Type' => 'application/zip', 'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff']))
             ->setContentDisposition('attachment', 'guias-xml-y-cdr-'.now('America/Lima')->format('Y-m-d').'.zip')->deleteFileAfterSend();
+    }
+
+    private static function tipo(Guia $g): string
+    {
+        return self::TIPOS[$g->tipo].($g->evento === null ? '' : ', '.mb_strtolower($g->evento->nombre()));
     }
 
     private function filtros(Request $request): array

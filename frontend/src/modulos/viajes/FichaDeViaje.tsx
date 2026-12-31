@@ -10,6 +10,7 @@ import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
+import { VentanaDeDocumentos } from "@/modulos/guias/DocumentosDeLaCarga";
 import { TarjetaDeGuia } from "@/modulos/guias/TarjetaDeGuia";
 import { soles } from "../tarifario/conceptos";
 import { Renglon } from "../tarifario/Resultado";
@@ -24,7 +25,7 @@ import { VentanaDeAnulacion, VentanaDeConductor, VentanaDePaso, VentanaDeTermino
 import { VentanaDePago } from "./terceros/VentanaDePago";
 import { ESTADOS, kilos, nombreDe, placasDe, RUTA, RUTA_SOLICITUDES, type FichaViaje, type Opciones, type Propuesta } from "./tipos";
 
-type Abierta = { cual: "paso"; paso: Paso } | { cual: "conductor" | "termino" | "anulacion" | "incidencia" | "pago" } | { cual: AccionDeIncidencia; i: Incidencia };
+type Abierta = { cual: "paso"; paso: Paso } | { cual: "conductor" | "termino" | "anulacion" | "incidencia" | "pago" | "documentos" } | { cual: AccionDeIncidencia; i: Incidencia };
 
 /** Un borrador se sigue llenando. Una programada se corrige con «Editar» hasta que sale; desde ahí se registra lo que pasa. */
 export function FichaDeViaje({ id, propuesta }: { id: string; /** Donde se soltó un borrador en la programación. */ propuesta?: Propuesta }) {
@@ -163,7 +164,7 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
                   )}
                   {programa && s?.puede.anotar_tercero && <div className="border-t border-linea p-4"><Boton tono="linea" tamano="chico" onClick={() => setVentana({ cual: "pago" })}>{v.comprobante_tercero ? "Corregir pago o comprobante" : "Anotar comprobante"}</Boton></div>}
                 </Tarjeta>
-                {s && !s.anulacion && <TarjetaDeGuia v={v} guia={s.guia} />}
+                {s && !s.anulacion && <TarjetaDeGuia v={v} s={s} alAnotar={s.puede.anotar_documentos && (programa || puede("EMITIR_GRE")) ? () => setVentana({ cual: "documentos" }) : undefined} />}
                 <TarjetaPendiente titulo="Durante y después del viaje" cifras={["Detracción", "Gastos", "Liquidación"]} cuando={v.estado === "DESCARGADO" ? "el viaje ya descargó y su liquidación se abrirá aquí cuando exista ese módulo." : "se llenará al construir los gastos y la liquidación."} />
                 {s && s.historial.length > 0 && <Historial eventos={s.historial} />}
               </div>
@@ -171,6 +172,7 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
           )}
           {ventana?.cual === "paso" && s && <VentanaDePaso v={v} paso={ventana.paso} guia={s.guia} {...deVentana} />}
           {ventana?.cual === "conductor" && <VentanaDeConductor v={v} {...deVentana} />}
+          {ventana?.cual === "documentos" && s && <VentanaDeDocumentos viaje={v.id} sustento={s.sustento} {...deVentana} />}
           {ventana?.cual === "termino" && <VentanaDeTermino v={v} {...deVentana} />}
           {ventana?.cual === "pago" && <VentanaDePago v={v} {...deVentana} />}
           {ventana?.cual === "anulacion" && <VentanaDeAnulacion v={v} {...deVentana} />}

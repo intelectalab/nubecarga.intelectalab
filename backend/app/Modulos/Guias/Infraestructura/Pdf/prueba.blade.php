@@ -23,7 +23,7 @@
 <body>
 <div class="marca">PRUEBA<br>SIN VALIDEZ</div>
 <table class="cabecera"><tr>
-    <td><span class="empresa">{{ $transportista['nombre'] }}</span><br>RUC {{ $transportista['ruc'] }}</td>
+    <td><span class="empresa">{{ $transportista['nombre'] }}</span><br>RUC {{ $transportista['ruc'] }}@if ($transportista['registro_mtc'] ?? null)<br>Registro MTC {{ $transportista['registro_mtc'] }}@endif</td>
     <td style="text-align:right;padding-right:0"><span class="gris">Guía de remisión del transportista</span><br><span class="numero">{{ $numero }}</span><br>Emitida el {{ $emitida }}</td>
 </tr></table>
 <div class="aviso">PRUEBA, sin validez. No fue enviada a SUNAT y no ampara ningún traslado.</div>
@@ -32,6 +32,12 @@
     <td><div class="titulo">Remitente</div><strong>{{ $remitente['nombre'] }}</strong><br>{{ $doc($remitente) }}</td>
     <td><div class="titulo">Destinatario</div><strong>{{ $destinatario['nombre'] }}</strong><br>{{ $doc($destinatario) }}</td>
 </tr></table>
+@if (($documentos ?? []) || ($pagador ?? null))
+<table><tr>
+    <td>@if ($documentos ?? [])<div class="titulo">Documentos relacionados</div>@foreach ($documentos as $d)<strong>{{ $d['numero'] }}</strong> <span class="gris">{{ $d['nombre'] }}</span><br>@endforeach @endif</td>
+    <td>@if ($pagador ?? null)<div class="titulo">Paga el flete</div><strong>{{ $pagador['nombre'] }}</strong><br>{{ $doc($pagador) }}@endif</td>
+</tr></table>
+@endif
 <div class="grupo">Traslado</div>
 <table><tr>
     <td><div class="titulo">Punto de partida</div><strong>{{ $partida['direccion'] }}</strong><br>{{ $partida['distrito'] }}, ubigeo {{ $partida['ubigeo'] }}</td>
@@ -42,7 +48,7 @@
 </tr></table>
 <div class="grupo">Unidad y conductor</div>
 <table><tr>
-    <td><div class="titulo">Vehículo</div><strong>{{ implode(' + ', array_filter([$vehiculo['placa'], $vehiculo['carreta']])) }}</strong><br>{{ $vehiculo['configuracion'] }}</td>
+    <td><div class="titulo">Vehículo</div><strong>{{ implode(' + ', array_filter([$vehiculo['placa'], $vehiculo['carreta']])) }}</strong><br>{{ $vehiculo['configuracion'] }}@if ($hab = implode(' y ', array_filter([$vehiculo['habilitacion'] ?? null, $vehiculo['habilitacion_carreta'] ?? null])))<br>Habilitación MTC {{ $hab }}@endif</td>
     <td><div class="titulo">Conductor</div><strong>{{ $conductor['nombre'] }}</strong><br>{{ $doc($conductor) }}. Licencia {{ $conductor['licencia'] }}</td>
 </tr></table>
 <div class="grupo">Carga</div>

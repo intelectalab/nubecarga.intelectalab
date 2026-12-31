@@ -405,10 +405,10 @@ class SeguimientoDeViajeTest extends CasoConBase
         $this->pedir('POST', "/incidencias/{$i}/cierre", ['responsable' => 'CLIENTE', 'costo_centimos' => 12050])->assertOk();
         $this->pedir('POST', "/viajes/{$id}/cambio-de-conductor", $this->relevo(['fecha' => '2027-03-11T08:45']))->assertOk();
         $h = collect($this->pedir('GET', "/viajes/{$id}/seguimiento")->json('data.historial'));
-        $this->assertSame(['Cambió de conductor', 'Cerró una incidencia', 'Registró que retomó el viaje', 'Registró una incidencia', 'Modificó', 'Registró un paso del viaje', 'Programó una orden'], $h->pluck('accion')->all());
-        $this->assertStringContainsString('Costo: S/ 120.50', $h[1]['despues']);
-        $this->assertStringContainsString('Por causa de: El cliente', $h[1]['despues']);
-        $this->assertStringContainsString('Odómetro: 5,000 km', $h[4]['despues']);
+        $this->assertSame(['Falta una guía por evento', 'Cambió de conductor', 'Cerró una incidencia', 'Registró que retomó el viaje', 'Registró una incidencia', 'Modificó', 'Registró un paso del viaje', 'Programó una orden'], $h->pluck('accion')->all());
+        $this->assertStringContainsString('Costo: S/ 120.50', $h[2]['despues']);
+        $this->assertStringContainsString('Por causa de: El cliente', $h[2]['despues']);
+        $this->assertStringContainsString('Odómetro: 5,000 km', $h[5]['despues']);
         $this->assertStringNotContainsString('Otro dato', $h->pluck('despues')->join(' ').$h->pluck('antes')->join(' '));
         $this->assertStringNotContainsString('Nombre:', $h->pluck('despues')->join(' '));
         foreach ($this->en(null, fn () => DB::table('log_auditoria')->pluck('accion')->unique()) as $accion) {

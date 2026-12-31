@@ -1,4 +1,4 @@
-import type { GuiaEmitida } from "../../guias/tipos";
+import type { GuiaEmitida, Sustento } from "../../guias/tipos";
 
 export type TipoDePaso = "SALIDA" | "LLEGADA_CARGA" | "CARGADO" | "LLEGADA_DESCARGA" | "DESCARGADO" | "REGRESO";
 export type Paso = {
@@ -25,6 +25,9 @@ export type Incidencia = {
 export type Seguimiento = {
   pasos: Paso[];
   guia: { numero: string | null; excepcion: string | null; /** Desde NubeCarga. */ emitida: GuiaEmitida | null };
+  /** Cuántas guías por evento pidió. */
+  eventos_de_guia: number;
+  sustento: Sustento;
   kilometros: { vacio: boolean; km: number; confiable: boolean }[];
   /** Solo si hubo cambio de conductor en ruta. */
   conductores: { nombre: string; desde: string }[];
@@ -32,7 +35,7 @@ export type Seguimiento = {
   avisos: string[];
   anulacion: { motivo: string; fecha: string; autor: string } | null;
   historial: { id: string; fecha: string; usuario: string; accion: string; antes: string; despues: string }[];
-  puede: Record<"salir" | "anular" | "registrar_pasos" | "cambiar_conductor" | "cambiar_termino" | "registrar_incidencia" | "anotar_tercero", boolean>;
+  puede: Record<"salir" | "anular" | "registrar_pasos" | "cambiar_conductor" | "cambiar_termino" | "registrar_incidencia" | "anotar_tercero" | "anotar_documentos", boolean>;
 };
 
 export const ESTADOS_DE_INCIDENCIA: Record<EstadoDeIncidencia, { nombre: string; tono: "neutro" | "alerta" | "ok" }> = {

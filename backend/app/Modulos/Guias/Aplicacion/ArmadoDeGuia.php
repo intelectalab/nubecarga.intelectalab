@@ -3,6 +3,8 @@
 namespace App\Modulos\Guias\Aplicacion;
 
 use App\Modulos\Acceso\Infraestructura\Modelos\Tenant;
+use App\Modulos\Documentos\Infraestructura\DocumentoAdjunto;
+use App\Modulos\Guias\Dominio\DocumentoRelacionado;
 use App\Modulos\Guias\Dominio\RequisitosDeLaGuia;
 use App\Modulos\Maestros\Dominio\Placa;
 use App\Modulos\Maestros\Infraestructura\ListaDeConductores;
@@ -10,6 +12,7 @@ use App\Modulos\Maestros\Infraestructura\Modelos\Cliente;
 use App\Modulos\Maestros\Infraestructura\Modelos\Remolque;
 use App\Modulos\Maestros\Infraestructura\Modelos\Ubigeo;
 use App\Modulos\Maestros\Infraestructura\Modelos\Vehiculo;
+use App\Modulos\Tarifario\Infraestructura\Modelos\DatosDocumento;
 use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
 
 /** Arma la guía del transportista con lo que ya tiene la orden: la persona revisa, no escribe (doc 21). */
@@ -32,13 +35,20 @@ final class ArmadoDeGuia
         };
         $lugar = fn (string $que) => ['direccion' => $v->{"{$que}_direccion"}, 'ubigeo' => $v->{"{$que}_ubigeo"}, 'distrito' => Ubigeo::findOrFail($v->{"{$que}_ubigeo"})->completo()];
 
+        // Ya en camino es otra guía para seguir el traslado: empieza ahora, no cuando salió.
+        $enCamino = $v->estado->vaEnCamino();
+        $inicio = ($enCamino ? now() : $v->fecha_programada)->utc()->toIso8601String();
+
         $contenido = [
             'orden' => $v->numero,
-            'transportista' => ['ruc' => $empresa->ruc, 'nombre' => $empresa->razon_social],
+            'transportista' => ['ruc' => $empresa->ruc, 'nombre' => $empresa->razon_social, 'registro_mtc' => DatosDocumento::value('registro_mtc')],
             'remitente' => $parte('remitente'), 'destinatario' => $parte('destinatario'),
+            'pagador' => $v->remitente === 'CLIENTE' ? null : ['tipo_documento' => $cliente->tipo_documento, 'numero_documento' => $cliente->numero_documento, 'nombre' => $cliente->razon_social],
+            'documentos' => array_map(fn (array $d) => ['tipo' => $d['tipo'], 'nombre' => DocumentoRelacionado::from($d['tipo'])->nombre(), 'numero' => $d['numero']], $v->documentos_relacionados ?? []),
+            'remitente_sin_guia' => (bool) $v->remitente_sin_guia,
             'partida' => $lugar('origen'), 'llegada' => $lugar('destino'),
-            'inicio' => $v->fecha_programada->utc()->toIso8601String(),
-            'vehiculo' => ['placa' => Placa::mostrar($vehiculo->placa), 'carreta' => $remolque === null ? null : Placa::mostrar($remolque->placa), 'configuracion' => $v->configuracion],
+            'inicio' => $inicio,
+            'vehiculo' => self::unidad($vehiculo, $remolque) + ['configuracion' => $v->configuracion],
             'conductor' => [
                 'nombre' => $conductor->nombreCompleto(), 'tipo_documento' => $conductor->tipo_documento, 'numero_documento' => $conductor->numero_documento,
                 'licencia' => $conductor->licencia_numero, 'categoria' => $conductor->licencia_categoria,
@@ -48,9 +58,20 @@ final class ArmadoDeGuia
 
         return [
             'contenido' => $contenido,
-            'faltan' => RequisitosDeLaGuia::faltan($contenido, $v->fecha_programada->setTimezone('America/Lima')->toDateString(), now('America/Lima')->toDateString()),
+            'faltan' => RequisitosDeLaGuia::faltan($contenido, $enCamino ? null : $v->fecha_programada->setTimezone('America/Lima')->toDateString(), now('America/Lima')->toDateString()),
             'avisos' => RequisitosDeLaGuia::avisos($contenido),
-            'huella' => hash('sha256', json_encode($contenido, JSON_THROW_ON_ERROR)),
+            'huella' => hash('sha256', json_encode(($enCamino ? ['inicio' => null] : []) + $contenido, JSON_THROW_ON_ERROR)),
+        ];
+    }
+
+    /** Placas y habilitaciones del MTC, que se leen de los documentos de cada unidad. */
+    public static function unidad(Vehiculo $vehiculo, ?Remolque $remolque): array
+    {
+        $habilitacion = fn (string $entidad, string $id) => DocumentoAdjunto::where('entidad', $entidad)->where('entidad_id', $id)->where('tipo', 'HABILITACION')->whereNull('archivado_en')->orderByDesc('id')->value('numero');
+
+        return [
+            'placa' => Placa::mostrar($vehiculo->placa), 'habilitacion' => $habilitacion('vehiculo', $vehiculo->id),
+            'carreta' => $remolque === null ? null : Placa::mostrar($remolque->placa), 'habilitacion_carreta' => $remolque === null ? null : $habilitacion('remolque', $remolque->id),
         ];
     }
 }

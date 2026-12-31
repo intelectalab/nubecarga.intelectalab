@@ -14,9 +14,10 @@ import { ESTADOS_DE_GUIA, type EstadoDeGuia } from "./tipos";
 
 type Fila = {
   id: string; viaje_id: string; numero: string | null; tipo: string; orden: number; cliente: string; ruta: string; unidad: string | null; carreta: string | null;
-  emitida: string; estado: EstadoDeGuia; prueba: boolean; intentos: number; rechazo: string | null;
+  /** Null si todavía no se emite. */
+  emitida: string | null; estado: EstadoDeGuia; por_evento: boolean; prueba: boolean; intentos: number; rechazo: string | null;
 };
-type PorAtender = { viaje_id: string; orden: number; cliente: string; ruta: string; salida: string; es_de_tercero: boolean; /** Ya va en camino, o ya debía salir. */ grave: boolean; motivo: string };
+type PorAtender = { id: string; viaje_id: string; orden: number; cliente: string; ruta: string; salida: string; es_de_tercero: boolean; /** Ya va en camino, o ya debía salir. */ grave: boolean; motivo: string };
 type Resumen = {
   de_prueba: boolean; cifras: { aceptadas: number; sin_emitir: number; en_espera: number; rechazadas: number };
   por_atender: { total: number; lista: PorAtender[] };
@@ -71,15 +72,15 @@ function Contenido() {
     { clave: "orden", titulo: "Orden", ordenable: true, celda: (g) => <Link href={`${RUTA}/${g.viaje_id}`} className="text-azul tabular-nums hover:underline">{g.orden}</Link> },
     { clave: "cliente", titulo: "Cliente", ordenable: true, celda: (g) => <>{g.cliente}<span className="block text-gris">{g.ruta}</span></> },
     { clave: "unidad", titulo: "Unidad", ordenable: true, celda: (g) => <span className="whitespace-nowrap">{g.unidad ?? "—"}{g.carreta && <span className="block text-gris">{g.carreta}</span>}</span> },
-    { clave: "emitida", titulo: "Emitida", ordenable: true, celda: (g) => <span className="tabular-nums">{fechaCompleta(g.emitida)}</span> },
+    { clave: "emitida", titulo: "Emitida", ordenable: true, celda: (g) => <span className="tabular-nums">{g.emitida ? fechaCompleta(g.emitida) : "—"}</span> },
     { clave: "estado", titulo: "Estado SUNAT", ordenable: true, celda: (g) => (
       <>
-        <Etiqueta tono={ESTADOS_DE_GUIA[g.estado].tono}>{ESTADOS_DE_GUIA[g.estado].nombre}</Etiqueta>
+        <Etiqueta tono={ESTADOS_DE_GUIA[g.estado].tono}>{g.por_evento && g.estado === "ANULADA" ? "No corresponde" : ESTADOS_DE_GUIA[g.estado].nombre}</Etiqueta>
         {g.estado === "PENDIENTE_ENVIO" && <span className="mt-0.5 block text-gris">{g.intentos === 1 ? "1 intento" : `${g.intentos} intentos`}</span>}
         {g.rechazo && <span className="mt-0.5 block text-gris">{g.rechazo}</span>}
       </>
     ) },
-    { clave: "acciones", titulo: "Acciones", acciones: true, celda: (g) => g.estado === "ACEPTADA"
+    { clave: "acciones", titulo: "Acciones", acciones: true, celda: (g) => g.estado === "ACEPTADA" && !g.por_evento
       ? <Boton tono="linea" tamano="chico" disabled={Boolean(ocupada)} cargando={ocupada === g.id && "Descargando…"} aria-label={`Descargar PDF de ${g.numero}`} onClick={() => hacer(g.id, () => descargarArchivo(g.id, "pdf"))}>PDF</Boton>
       : g.estado === "PENDIENTE_ENVIO" && <Boton tono="linea" tamano="chico" disabled={Boolean(ocupada)} cargando={ocupada === g.id && "Enviando…"} aria-label={`Reintentar la guía de la orden ${g.orden}`} onClick={() => hacer(g.id, () => reintentar(g.id), true)}>Reintentar</Boton> },
   ];
@@ -107,7 +108,7 @@ function Contenido() {
         exportacion="/guias/exportacion"
         vacio={lista.hayFiltros ? "Ninguna guía coincide con lo que busca. Pruebe con otro dato o limpie los filtros." : "Todavía no hay guías. Se emiten desde cada orden de viaje programada."}
         acciones={<Boton tono="linea" tamano="chico" disabled={!lista.meta?.total || Boolean(ocupada)} cargando={ocupada === "varias" && "Preparando…"} onClick={() => hacer("varias", () => descargar(`/guias/archivos?${lista.consulta}`))}>Descargar XML y CDR</Boton>}
-        nota="Si SUNAT no responde, la guía queda en espera y NubeCarga reintenta. La alerta sigue a la vista hasta que la guía sea aceptada. Solo se descargan las aceptadas."
+        nota="Si SUNAT no responde, la guía queda en espera y NubeCarga reintenta. La alerta sigue a la vista hasta que la guía sea aceptada. Solo se descargan las aceptadas. Las guías por evento se emiten en SUNAT y aquí se anota su número."
         filtros={<>
           <Selector etiqueta="Cliente" etiquetaOculta className="max-sm:w-full sm:max-w-64" value={lista.filtros.cliente} onChange={(e) => lista.filtrar({ cliente: e.target.value })}>
             <option value="">Todos los clientes</option>
@@ -119,7 +120,7 @@ function Contenido() {
           </Selector>
           <Selector etiqueta="Estado" etiquetaOculta className="max-sm:w-full" value={lista.filtros.estado} onChange={(e) => lista.filtrar({ estado: e.target.value })}>
             <option value="">Todos los estados</option>
-            {Object.entries(ESTADOS_DE_GUIA).filter(([codigo]) => codigo !== "BORRADOR").map(([codigo, e]) => <option key={codigo} value={codigo}>{e.nombre}</option>)}
+            {Object.entries(ESTADOS_DE_GUIA).map(([codigo, e]) => <option key={codigo} value={codigo}>{e.nombre}</option>)}
           </Selector>
           {/* Si las fechas se cruzan, la otra se ajusta en vez de dar error. */}
           <Campo compacto etiqueta="Emitida desde" type="date" className="max-sm:w-full" value={desde} onChange={(e) => lista.filtrar({ desde: e.target.value, hasta: hasta && e.target.value > hasta ? e.target.value : hasta })} />
@@ -138,7 +139,7 @@ function PorAtender({ datos }: { datos: Resumen["por_atender"] }) {
       <h2 className="border-b border-linea px-4 py-3 font-bold text-azul">Por atender ({total})</h2>
       <ul className="divide-y divide-linea px-4">
         {(todos ? lista : lista.slice(0, A_LA_VISTA)).map((x) => (
-          <li key={x.viaje_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+          <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
             <div className="min-w-0 flex-1 basis-60">
               <p className={`font-semibold ${x.grave ? "text-critico" : "text-alerta-texto"}`}>{x.motivo}</p>
               <p className="text-sm text-gris">Orden {x.orden}, {x.cliente}. {x.ruta}. Salida: {fechaCompleta(x.salida)}</p>

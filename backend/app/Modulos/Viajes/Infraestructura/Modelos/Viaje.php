@@ -31,7 +31,7 @@ class Viaje extends Model
     protected $casts = [
         'numero' => 'integer', 'estado' => EstadoDeViaje::class, 'km' => 'integer', 'cantidad_declarada' => 'float', 'peso_canonico_kg' => 'integer', 'vuelve_vacio' => 'boolean',
         'fecha_programada' => 'immutable_datetime', 'fecha_fin_estimada' => 'immutable_datetime', 'programado_en' => 'datetime', 'anulado_en' => 'datetime',
-        'carga_util_kg' => 'integer', 'carga_util_nominal_kg' => 'integer', 'flete_centimos' => 'integer', 'recargos' => 'array', 'subtotal_centimos' => 'integer', 'costo_tercero_centimos' => 'integer', 'bultos' => 'integer',
+        'carga_util_kg' => 'integer', 'carga_util_nominal_kg' => 'integer', 'flete_centimos' => 'integer', 'recargos' => 'array', 'subtotal_centimos' => 'integer', 'costo_tercero_centimos' => 'integer', 'documentos_relacionados' => 'array', 'remitente_sin_guia' => 'boolean', 'bultos' => 'integer',
     ];
 
     public function nombre(): string

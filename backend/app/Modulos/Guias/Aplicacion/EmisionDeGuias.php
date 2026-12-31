@@ -11,6 +11,7 @@ use App\Modulos\Guias\Infraestructura\GuardarArchivosDeGuia;
 use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Viajes\Dominio\EstadoDeViaje;
 use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -28,7 +29,7 @@ final class EmisionDeGuias
             $v->esDeTercero() => 'Este viaje lo hace un transportista contratado. Escriba el número de su guía al registrar la salida.',
             $v->estado === EstadoDeViaje::Borrador => 'La orden todavía es un borrador. Prográmela antes de emitir su guía.',
             $vigente !== null => $vigente->estado === EstadoDeGuia::Aceptada ? "La {$v->nombre()} ya tiene su guía {$vigente->nombre()}." : "La {$v->nombre()} ya tiene una guía en espera de respuesta.",
-            $v->estado !== EstadoDeViaje::Programado => "La {$v->nombre()} está en «{$v->estado->nombre()}». La guía se emite antes de iniciar el traslado.",
+            $v->estado !== EstadoDeViaje::Programado && ! self::emiteOtraEnCamino($v) => "La {$v->nombre()} está en «{$v->estado->nombre()}». La guía se emite antes de iniciar el traslado.",
             ! $this->emisor->disponible() => self::SIN_CONEXION,
             default => null,
         };
@@ -59,7 +60,7 @@ final class EmisionDeGuias
             $guia = new Guia;
             $guia->forceFill([
                 'viaje_id' => $v->id, 'tipo' => 'TRANSPORTISTA', 'prueba' => $this->emisor->esDePrueba(), 'respuesta_de_prueba' => $this->emisor->esDePrueba() ? $prueba ?? RespuestaDePrueba::Acepta : null,
-                'clave' => $clave, 'contenido' => $armada['contenido'], 'fecha_inicio_traslado' => $v->fecha_programada, 'fecha_emision' => now(), 'emitida_por' => $actor->id,
+                'clave' => $clave, 'contenido' => $armada['contenido'], 'fecha_inicio_traslado' => $armada['contenido']['inicio'], 'fecha_emision' => now(), 'emitida_por' => $actor->id,
             ])->save();
             $this->auditoria->registrar('EMITIO_GUIA', 'guia_remision', $guia->id, $actor->id, despues: ['nombre' => $v->nombre()] + ($guia->prueba ? ['prueba' => true] : []), request: $request);
 
@@ -128,27 +129,76 @@ final class EmisionDeGuias
         });
     }
 
-    /** Por ahora, solo las de prueba: para anular una de verdad hay que avisarle a SUNAT, y eso va con la conexión. */
-    public function anular(string $guiaId, string $motivo, Request $request): void
+    /**
+     * SUNAT solo deja dar de baja una guía antes de salir, o ya en camino si cambió quién recibe, y nunca si ya tiene guías por evento (R.S. 123-2022, art. 7).
+     *
+     * @return array{causa: ?string, impide: ?string}
+     */
+    public function baja(Viaje $v, Guia $guia): array
     {
-        DB::transaction(function () use ($guiaId, $motivo, $request): void {
+        $eventos = fn (EstadoDeGuia $estado) => Guia::where('viaje_id', $v->id)->where('tipo', 'POR_EVENTO')->where('estado', $estado);
+        $impide = match (true) {
+            ! $guia->prueba && $guia->estado === EstadoDeGuia::Pendiente => 'La guía todavía no tiene respuesta de SUNAT. Espere a que la acepte o la rechace.',
+            $v->estado === EstadoDeViaje::Programado => null,
+            ! $v->estado->vaEnCamino() => "La {$v->nombre()} está en «{$v->estado->nombre()}» y su guía ya no se da de baja.",
+            $guia->estado === EstadoDeGuia::Pendiente => 'La carga ya va en camino y la guía sigue en espera. Espere su respuesta.',
+            ($evento = $eventos(EstadoDeGuia::Aceptada)->first()) !== null => "Ya tiene la guía por evento {$evento->nombre()}: SUNAT no permite darla de baja.",
+            $eventos(EstadoDeGuia::Borrador)->exists() => 'Tiene una guía por evento pendiente. Anote su número o indique que no corresponde.',
+            default => null,
+        };
+
+        return ['causa' => $impide !== null ? null : ($v->estado === EstadoDeViaje::Programado ? 'ANTES_DE_SALIR' : 'CAMBIO_DESTINATARIO'), 'impide' => $impide];
+    }
+
+    /**
+     * Anota la baja que la persona ya hizo en SUNAT con Clave SOL. En camino, la orden toma a quién se le entrega ahora y pide otra guía para seguir.
+     *
+     * @param  ?array<string, ?string>  $destino  quién recibe ahora y dónde; solo cuenta si ya va en camino
+     */
+    public function anular(string $guiaId, string $motivo, ?CarbonImmutable $cuando, ?array $destino, Request $request): void
+    {
+        DB::transaction(function () use ($guiaId, $motivo, $cuando, $destino, $request): void {
             $actor = $request->user();
-            $viajeId = Guia::findOrFail($guiaId)->viaje_id;
+            $viajeId = Guia::where('tipo', 'TRANSPORTISTA')->findOrFail($guiaId)->viaje_id;
             // Primero el viaje, como al emitir y al salir: así dos personas no se bloquean entre sí.
             $v = Viaje::query()->visiblePara($actor)->lockForUpdate()->findOrFail($viajeId);
             $guia = Guia::lockForUpdate()->findOrFail($guiaId);
-            if (! $guia->prueba) {
-                throw new ErrorDeNegocio('AUN_NO_SE_ANULA', 'Anular una guía emitida ante SUNAT todavía no está disponible en NubeCarga.', 409);
-            }
             if (! $guia->estado->vigente()) {
                 throw new ErrorDeNegocio('ESTADO_NO_PERMITE', "La guía está en «{$guia->estado->nombre()}» y no se anula.", 409);
             }
-            if ($v->estado !== EstadoDeViaje::Programado) {
-                throw new ErrorDeNegocio('ESTADO_NO_PERMITE', "La {$v->nombre()} ya salió: su guía no se anula.", 409);
+            ['causa' => $causa, 'impide' => $impide] = $this->baja($v, $guia);
+            if ($impide !== null) {
+                throw new ErrorDeNegocio('NO_SE_DA_DE_BAJA', $impide, 409);
             }
-            $guia->forceFill(['estado' => EstadoDeGuia::Anulada, 'motivo_anulacion' => $motivo, 'anulada_por' => $actor->id, 'anulada_en' => now()])->save();
-            $this->auditoria->registrar('ANULO_GUIA', 'guia_remision', $guia->id, $actor->id, despues: ['nombre' => $v->nombre(), 'guia' => $guia->nombre() ?? 'sin número', 'motivo' => $motivo], request: $request);
+            $cuando ??= $guia->prueba ? now()->toImmutable() : throw new ErrorDeNegocio('FALTA_UN_DATO', 'Elija el día y la hora en que la dio de baja en SUNAT.', 422, 'fecha');
+            if ($cuando > now()->addMinute() || $cuando < $guia->fecha_emision->startOfMinute()) {
+                throw new ErrorDeNegocio('FECHA_NO_VALIDA', $cuando > now() ? 'La fecha no puede ser después de este momento.' : 'La baja no puede ser antes de emitir la guía.', 422, 'fecha');
+            }
+            $foto = fn () => ['destinatario' => $v->parte('destinatario'), 'destino' => $v->destino_direccion];
+            $antes = $causa === 'CAMBIO_DESTINATARIO' ? $foto() : [];
+            if ($causa === 'CAMBIO_DESTINATARIO') {
+                if ($destino === null) {
+                    throw new ErrorDeNegocio('FALTA_UN_DATO', 'La carga ya va en camino: indique quién la recibe ahora.', 422, 'destinatario');
+                }
+                $quien = fn () => $v->only(['destinatario', 'destinatario_tipo_documento', 'destinatario_numero_documento']);
+                $anterior = $quien();
+                $v->forceFill($destino);
+                if ($quien() === $anterior) {
+                    throw new ErrorDeNegocio('MISMO_DESTINATARIO', 'Es quien ya recibía la carga. En camino solo se da de baja si cambia quién recibe; para otro cambio corresponde una guía por evento.', 422, 'destinatario');
+                }
+                $v->forceFill(['guia_numero' => null, 'guia_excepcion' => 'La guía '.$guia->nombre().' se dio de baja en camino porque cambió quién recibe la carga.'])->save();
+            }
+            $guia->forceFill(['estado' => EstadoDeGuia::Anulada, 'motivo_anulacion' => $motivo, 'causa_anulacion' => $causa, 'baja_en' => $cuando, 'anulada_por' => $actor->id, 'anulada_en' => now()])->save();
+            $this->auditoria->registrar('ANULO_GUIA', 'guia_remision', $guia->id, $actor->id, $antes === [] ? null : ['nombre' => $v->nombre()] + $antes,
+                ['nombre' => $v->nombre(), 'guia' => $guia->nombre() ?? 'sin número', 'motivo' => $motivo, 'baja' => $cuando->setTimezone('America/Lima')->format('d/m/Y H:i')] + ($antes === [] ? [] : $foto()), $request);
         });
+    }
+
+    /** Su guía se dio de baja en camino y todavía no hay otra: sin ella la carga no puede seguir. */
+    public static function emiteOtraEnCamino(Viaje $v): bool
+    {
+        return $v->estado->vaEnCamino() && ! $v->esDeTercero() && Guia::vigenteDe($v->id) === null
+            && Guia::where('viaje_id', $v->id)->where('tipo', 'TRANSPORTISTA')->where('causa_anulacion', 'CAMBIO_DESTINATARIO')->exists();
     }
 
     /** Con una guía en espera o aceptada, la orden no puede decir otra cosa. */

@@ -93,13 +93,13 @@ export function VentanaDeConductor({ v, alCerrar, alTerminar }: DeVentana & { v:
         {relevos?.map((r) => <option key={r.id} value={r.id} disabled={Boolean(r.motivo)}>{r.motivo ? `${r.nombre}. No disponible: ${r.motivo}` : r.licencia ? `${r.nombre} (${r.licencia})` : r.nombre}</option>)}
       </Selector>
       <Campo type="datetime-local" etiqueta="Cuándo cambió" {...f.campo("fecha")} />
-      <Campo etiqueta="Lugar (opcional)" maxLength={200} autoComplete="off" {...f.campo("ubicacion")} />
+      <Campo etiqueta="Lugar (opcional)" maxLength={200} autoComplete="off" {...f.campo("ubicacion")} ayuda="Desde dónde sigue el viaje. La guía por evento lo pide." />
       <AreaDeTexto etiqueta="Motivo" rows={2} maxLength={300} {...f.campo("motivo")} />
       <Selector etiqueta="Por causa de quién" {...f.campo("responsable")}>
         <option value="">Elija una opción</option>
         {RESPONSABLES.map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}
       </Selector>
-      <p className="text-sm text-gris">Si la causa no es del remitente, puede corresponder una guía de remisión por evento.</p>
+      <p className="text-sm text-gris">Si el viaje lleva guía, NubeCarga prepara los datos de la guía por evento que se emite en SUNAT y le avisa hasta que anote su número.</p>
     </Ventana>
   );
 }

@@ -4,6 +4,8 @@ namespace App\Modulos\Viajes\Infraestructura;
 
 use App\Modulos\Auditoria\Aplicacion\Relato;
 use App\Modulos\Auditoria\Infraestructura\Evento;
+use App\Modulos\Guias\Aplicacion\EmisionDeGuias;
+use App\Modulos\Guias\Dominio\DocumentoRelacionado;
 use App\Modulos\Guias\Dominio\EstadoDeGuia;
 use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Maestros\Infraestructura\ListaDeConductores;
@@ -37,6 +39,7 @@ final class LecturaDeSeguimiento
         $emitida = Guia::where('viaje_id', $v->id)->where('tipo', 'TRANSPORTISTA')->where('estado', '<>', 'ANULADA')->orderByDesc('fecha_emision')->orderByDesc('id')->first();
 
         return [
+            'eventos_de_guia' => Guia::where('viaje_id', $v->id)->where('tipo', 'POR_EVENTO')->count(), 'sustento' => ['documentos' => array_map(fn (array $d) => $d + ['nombre' => DocumentoRelacionado::from($d['tipo'])->nombre()], $v->documentos_relacionados ?? []), 'remitente_sin_guia' => (bool) $v->remitente_sin_guia],
             'pasos' => array_map(fn (TipoDeHito $t) => [
                 'tipo' => $t->value, 'nombre' => $t->nombre(), 'lleva_odometro' => $t->llevaOdometro() && ! $v->esDeTercero(),
                 'hecho' => ($h = $hitos->get($t->value)) === null ? null : [
@@ -49,10 +52,11 @@ final class LecturaDeSeguimiento
             ])->values()->all(),
             'conductores' => $asignaciones->count() < 2 ? [] : $asignaciones->map(fn (AsignacionDeViaje $a) => ['nombre' => $this->conductores->buscar($a->conductor_id)->nombreCompleto(), 'desde' => $a->desde->toIso8601String()])->all(),
             'incidencias' => $incidencias->map($this->incidencia(...))->all(),
-            'avisos' => $this->avisos($v, $tramos->get(1), $asignaciones->count() > 1, $ocupa, $emitida),
+            'avisos' => $this->avisos($v, $tramos->get(1), $ocupa, $emitida),
             'anulacion' => $v->estado !== EstadoDeViaje::Anulado ? null : ['motivo' => $v->motivo_anulacion, 'fecha' => $v->anulado_en->toIso8601String(), 'autor' => DB::table('usuario')->where('id', $v->anulado_por)->value('nombre')],
             'historial' => $this->historial($v, $veCosto),
             'puede' => [
+                'anotar_documentos' => ! $v->esDeTercero() && ! $emitida?->estado->vigente() && ($v->estado === EstadoDeViaje::Programado || EmisionDeGuias::emiteOtraEnCamino($v)),
                 'salir' => $v->estado === EstadoDeViaje::Programado, 'anular' => $v->estado === EstadoDeViaje::Programado, 'registrar_pasos' => $v->estado->vaEnCamino() || $v->estado === EstadoDeViaje::Descargado,
                 'cambiar_conductor' => $v->estado->vaEnCamino() && ! $v->esDeTercero(), 'cambiar_termino' => $ocupa, 'registrar_incidencia' => $v->estado->vaEnCamino() || $v->estado === EstadoDeViaje::Descargado,
                 'anotar_tercero' => $v->esDeTercero() && ! in_array($v->estado, [EstadoDeViaje::Cerrado, EstadoDeViaje::Anulado], true),
@@ -71,7 +75,7 @@ final class LecturaDeSeguimiento
     }
 
     /** @return list<string> */
-    private function avisos(Viaje $v, ?Tramo $ida, bool $cambioConductor, bool $ocupa, ?Guia $emitida): array
+    private function avisos(Viaje $v, ?Tramo $ida, bool $ocupa, ?Guia $emitida): array
     {
         $avisos = [];
         if ($ocupa) {
@@ -88,11 +92,16 @@ final class LecturaDeSeguimiento
             foreach (RequisitosDelConductor::problemas($c->licencia_vence, $c->sctr_vence, $dia(now()), max($dia(now()), $dia($v->fecha_fin_estimada))) as $problema) {
                 $avisos[] = "{$c->nombreCompleto()}: ".lcfirst($problema).'.';
             }
-            if ($cambioConductor && $v->estado->vaEnCamino()) {
-                $avisos[] = 'Cambió el conductor en ruta. Evalúe emitir una guía de remisión por evento: corresponde cuando la causa no es del remitente.';
-            }
         }
-        if ($v->guia_excepcion !== null) {
+        foreach (Guia::where('viaje_id', $v->id)->where('tipo', 'POR_EVENTO')->where('estado', EstadoDeGuia::Borrador)->orderBy('fecha_inicio_traslado')->get() as $g) {
+            $avisos[] = 'Falta la guía de remisión por evento ('.mb_strtolower($g->evento->nombre()).'). Se emite en SUNAT antes de seguir el traslado y aquí se anota su número.';
+        }
+        $baja = Guia::where('viaje_id', $v->id)->where('causa_anulacion', 'CAMBIO_DESTINATARIO')->orderByDesc('anulada_en')->first();
+        if ($baja !== null) {
+            if ($emitida?->estado !== EstadoDeGuia::Aceptada) {
+                $avisos[] = "La guía {$baja->nombre()} se dio de baja porque cambió quién recibe. ".($emitida?->estado === EstadoDeGuia::Pendiente ? 'La nueva sigue en espera: todavía no ampara el traslado.' : 'Emita otra: sin ella la carga no puede seguir.');
+            }
+        } elseif ($v->guia_excepcion !== null) {
             $avisos[] = match ($emitida?->estado) {
                 EstadoDeGuia::Aceptada => "Salió antes de que SUNAT aceptara la guía {$emitida->nombre()}; ya está aceptada. Motivo: {$v->guia_excepcion}",
                 EstadoDeGuia::Pendiente => "Salió con la guía en espera: SUNAT todavía no la acepta y no ampara el traslado. Motivo: {$v->guia_excepcion}",

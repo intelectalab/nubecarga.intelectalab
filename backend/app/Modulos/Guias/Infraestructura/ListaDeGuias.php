@@ -54,18 +54,18 @@ final class ListaDeGuias
     public function cifras(Usuario $actor): array
     {
         $hoy = CarbonImmutable::now('America/Lima');
-        $guias = fn (EstadoDeGuia $estado) => $this->suyas($actor)->where('prueba', $this->emisor->esDePrueba())->where('estado', $estado);
+        $guias = fn (EstadoDeGuia $estado) => $this->suyas($actor)->where('tipo', 'TRANSPORTISTA')->where('prueba', $this->emisor->esDePrueba())->where('estado', $estado);
 
         return [
             'aceptadas' => $guias(EstadoDeGuia::Aceptada)->where('fecha_emision', '>=', $hoy->startOfMonth()->utc())->count(),
-            'sin_emitir' => $this->porSalir($actor)->whereNotIn('viaje.id', Guia::select('viaje_id')->where('estado', EstadoDeGuia::Pendiente))->count(),
+            'sin_emitir' => $this->porSalir($actor)->whereNotIn('viaje.id', Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA')->where('estado', EstadoDeGuia::Pendiente))->count(),
             'en_espera' => $guias(EstadoDeGuia::Pendiente)->count(),
             'rechazadas' => $guias(EstadoDeGuia::Rechazada)->where('fecha_emision', '>=', $hoy->subDays(30)->utc())->count(),
         ];
     }
 
     /**
-     * Un viaje por fila, lo más urgente primero: lo que ya va en camino sin guía aceptada, lo que sale hoy, lo rechazado y lo que lleva mucho en espera.
+     * Lo más urgente primero: las guías por evento que faltan y, un viaje por fila, lo que ya va en camino sin guía aceptada, lo que sale hoy, lo rechazado y lo que lleva mucho en espera.
      *
      * @return array{total: int, lista: list<array<string, mixed>>}
      */
@@ -77,15 +77,21 @@ final class ListaDeGuias
             ->whereIn('viaje.estado', $enCamino)
             ->orWhere(fn (Builder $c) => $c->where('viaje.estado', EstadoDeViaje::Programado)->where('viaje.modalidad_servicio', 'PROPIO')->where(fn (Builder $c) => $c
                 ->where('viaje.fecha_programada', '<', $this->finDelDia())
-                ->orWhere(fn (Builder $c) => $c->whereIn('viaje.id', Guia::select('viaje_id')->where('estado', EstadoDeGuia::Rechazada))->whereNotIn('viaje.id', Guia::select('viaje_id')->where('estado', EstadoDeGuia::Pendiente)))
-                ->orWhereIn('viaje.id', Guia::select('viaje_id')->where('estado', EstadoDeGuia::Pendiente)->where('fecha_emision', '<', $tarde)))));
+                ->orWhere(fn (Builder $c) => $c->whereIn('viaje.id', Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA')->where('estado', EstadoDeGuia::Rechazada))->whereNotIn('viaje.id', Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA')->where('estado', EstadoDeGuia::Pendiente)))
+                ->orWhereIn('viaje.id', Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA')->where('estado', EstadoDeGuia::Pendiente)->where('fecha_emision', '<', $tarde)))));
+
+        $eventos = $this->suyas($actor)->where('guia_remision.estado', EstadoDeGuia::Borrador)->join('viaje', 'viaje.id', '=', 'guia_remision.viaje_id')->join('cliente', 'cliente.id', '=', 'viaje.cliente_id')->join('ruta', 'ruta.id', '=', 'viaje.ruta_id')
+            ->select(['guia_remision.*', 'viaje.numero AS orden_numero', 'viaje.fecha_programada AS salida', 'cliente.razon_social AS cliente_nombre', 'ruta.nombre AS ruta_nombre']);
 
         return [
-            'total' => (clone $consulta)->count(),
-            'lista' => $consulta->orderByRaw("viaje.estado = 'PROGRAMADO'")->orderBy('viaje.fecha_programada')->orderBy('viaje.id')->limit(self::ALERTAS)->get()->toBase()->map(fn (Viaje $v) => [
-                'viaje_id' => $v->id, 'orden' => $v->numero, 'cliente' => $v->cliente_nombre, 'ruta' => $v->ruta_nombre, 'salida' => $v->fecha_programada->toIso8601String(), 'es_de_tercero' => $v->esDeTercero(),
+            'total' => (clone $consulta)->count() + (clone $eventos)->count(),
+            'lista' => [...$eventos->orderBy('fecha_inicio_traslado')->orderBy('guia_remision.id')->limit(self::ALERTAS)->get()->toBase()->map(fn (Guia $g) => [
+                'id' => $g->id, 'viaje_id' => $g->viaje_id, 'orden' => $g->orden_numero, 'cliente' => $g->cliente_nombre, 'ruta' => $g->ruta_nombre, 'salida' => CarbonImmutable::parse($g->salida)->utc()->toIso8601String(), 'es_de_tercero' => false,
+                'grave' => true, 'motivo' => 'Falta la guía por evento: '.mb_strtolower($g->evento->nombre()),
+            ])->all(), ...$consulta->orderByRaw("viaje.estado = 'PROGRAMADO'")->orderBy('viaje.fecha_programada')->orderBy('viaje.id')->limit(self::ALERTAS)->get()->toBase()->map(fn (Viaje $v) => [
+                'id' => $v->id, 'viaje_id' => $v->id, 'orden' => $v->numero, 'cliente' => $v->cliente_nombre, 'ruta' => $v->ruta_nombre, 'salida' => $v->fecha_programada->toIso8601String(), 'es_de_tercero' => $v->esDeTercero(),
                 'grave' => $v->estado->vaEnCamino() || $v->fecha_programada < now(), 'motivo' => $this->motivo($v),
-            ])->all(),
+            ])->all()],
         ];
     }
 
@@ -111,7 +117,7 @@ final class ListaDeGuias
 
     private function sinAceptar(Builder $viajes): Builder
     {
-        return $viajes->whereNull('viaje.guia_numero')->whereNotIn('viaje.id', Guia::select('viaje_id')->where('estado', EstadoDeGuia::Aceptada));
+        return $viajes->whereNull('viaje.guia_numero')->whereNotIn('viaje.id', Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA')->where('estado', EstadoDeGuia::Aceptada));
     }
 
     private function finDelDia(): CarbonImmutable

@@ -2,16 +2,18 @@
 
 import { FileText } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSesion } from "@/components/marco/sesion";
-import { AreaDeTexto, Aviso, Boton, EncabezadoDeFicha, Etiqueta, Selector, Tarjeta, TarjetaDeDatos } from "@/components/ui";
+import { Aviso, Boton, EncabezadoDeFicha, Etiqueta, Selector, Tarjeta, TarjetaDeDatos } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
-import { useVentana, Ventana } from "../viajes/seguimiento/Ventana";
 import { kilos, RUTA } from "../viajes/tipos";
 import { ARCHIVOS, descargarArchivo, reintentar } from "./acciones";
+import { VentanaDeDocumentos, VentanaDeRegistroMtc } from "./DocumentosDeLaCarga";
+import { EventosDeGuia } from "./EventosDeGuia";
+import { VentanaDeBaja } from "./VentanaDeBaja";
 import { ESTADOS_DE_GUIA, type Contenido as Datos, type Guia, type GuiaDeLaOrden } from "./tipos";
 
 /** Cada cuánto se mira si ya hay respuesta, mientras la guía está en espera. */
@@ -30,7 +32,7 @@ function Contenido({ id }: { id: string }) {
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [alEmitir, setAlEmitir] = useState<ErrorDeApi>();
   const [emitiendo, setEmitiendo] = useState(false);
-  const [anulando, setAnulando] = useState(false);
+  const [ventana, setVentana] = useState<"baja" | "documentos" | "mtc">();
   const [ocupado, setOcupado] = useState<string>();
   const [respuesta, setRespuesta] = useState("ACEPTA");
   // La misma clave si se repite el envío: así una conexión cortada no emite dos veces.
@@ -80,6 +82,7 @@ function Contenido({ id }: { id: string }) {
   }
 
   const ultima = vigente ?? (g?.guias[0]?.estado === "RECHAZADA" ? g.guias[0] : undefined);
+  const deVentana = { alCerrar: () => setVentana(undefined), alTerminar: (mensaje: string) => { setVentana(undefined); avisar(mensaje); setVuelta((n) => n + 1); } };
   const lista = Boolean(g?.huella) && !g?.impedimento;
   return (
     <div className="grid grid-cols-1 gap-5">
@@ -102,7 +105,7 @@ function Contenido({ id }: { id: string }) {
               {g.contenido && <Etiqueta tono="info">Sale {fechaCompleta(g.contenido.inicio)}</Etiqueta>}
             </>}
             acciones={vigente && <>
-              {g.se_anula && puede("ANULAR_GRE") && <Boton tono="linea" tamano="chico" onClick={() => setAnulando(true)}>Anular guía</Boton>}
+              {g.baja && puede("ANULAR_GRE") && <Boton tono="linea" tamano="chico" disabled={Boolean(g.baja.impide)} title={g.baja.impide ?? undefined} onClick={() => setVentana("baja")}>Anular guía</Boton>}
               {enEspera && <Boton tamano="chico" disabled={Boolean(ocupado)} cargando={ocupado === "reintento" && "Enviando…"} onClick={() => hacer("reintento", () => reintentar(vigente.id))}>Reintentar ahora</Boton>}
               {ARCHIVOS.map(([archivo, nombre]) => (
                 <Boton key={archivo} tono="linea" tamano="chico" disabled={enEspera || Boolean(ocupado)} title={enEspera ? "Solo se descarga e imprime una guía aceptada." : undefined} cargando={ocupado === archivo && "Descargando…"} onClick={() => hacer(archivo, () => descargarArchivo(vigente.id, archivo))}>{nombre}</Boton>
@@ -112,17 +115,21 @@ function Contenido({ id }: { id: string }) {
           {(g.de_prueba || ultima?.prueba) && <Aviso tono="alerta" titulo="PRUEBA, sin validez">Nada de lo que se emite aquí llega a SUNAT ni ampara un traslado. Es para ver cómo funciona hasta conectar el servicio de emisión.</Aviso>}
           <div aria-live="polite" className="grid gap-5 empty:hidden">
             {alEmitir && <AvisoDeError error={alEmitir} />}
-            {ultima && <Resultado g={ultima} />}
-            {!vigente && g.impedimento && <Aviso tono="alerta" titulo="Ahora no se puede emitir">{g.impedimento}</Aviso>}
+            {ultima && <Resultado g={ultima} enCamino={g.baja?.causa !== "ANTES_DE_SALIR"} />}
+            {!vigente && g.impedimento && !g.admite_eventos && g.eventos.length === 0 && <Aviso tono="alerta" titulo="Ahora no se puede emitir">{g.impedimento}</Aviso>}
             {g.faltan.length > 0 && (
               <Aviso tono="critico" titulo={g.faltan.length === 1 ? "Falta un dato para emitir" : `Faltan ${g.faltan.length} datos para emitir`}>
                 <ul className="list-disc pl-5">{g.faltan.map((f) => <li key={f}>{f}</li>)}</ul>
-                <Link href={ficha} className="mt-1 inline-block font-semibold underline">Completar en la orden</Link>
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {lista && <Boton tono="linea" tamano="chico" onClick={() => setVentana("documentos")}>Anotar documentos</Boton>}
+                  <Link href={ficha} className="font-semibold underline">Completar en la orden</Link>
+                </div>
               </Aviso>
             )}
-            {lista && g.faltan.length === 0 && g.avisos.length > 0 && <Aviso tono="alerta" titulo="Se puede emitir, pero revise esto">{g.avisos.join(" ")}</Aviso>}
+            {lista && g.faltan.length === 0 && g.avisos.length > 0 && <Aviso tono="alerta" titulo="Se puede emitir, pero revise esto"><ul className={g.avisos.length > 1 ? "list-disc pl-5" : ""}>{g.avisos.map((a) => <li key={a}>{a}</li>)}</ul></Aviso>}
           </div>
-          {g.contenido && <Revision c={g.contenido} revisa={lista} />}
+          {(g.admite_eventos || g.eventos.length > 0) && <EventosDeGuia viaje={id} eventos={g.eventos} admite={g.admite_eventos} alCambiar={() => setVuelta((n) => n + 1)} />}
+          {g.contenido && <Revision c={g.contenido} revisa={lista} alAbrir={lista ? setVentana : undefined} />}
           {lista && (
             <Tarjeta className="grid gap-4 p-4">
               {g.de_prueba && (
@@ -138,14 +145,16 @@ function Contenido({ id }: { id: string }) {
             </Tarjeta>
           )}
           {g.guias.length > 0 && <Anteriores guias={g.guias} />}
-          {anulando && vigente && <VentanaDeAnularGuia g={vigente} alCerrar={() => setAnulando(false)} alTerminar={() => { setAnulando(false); avisar("Se anuló la guía."); setVuelta((n) => n + 1); }} />}
+          {ventana === "baja" && vigente && g.baja?.causa && <VentanaDeBaja g={vigente} causa={g.baja.causa} destino={g.destino} {...deVentana} />}
+          {ventana === "documentos" && g.contenido && <VentanaDeDocumentos viaje={id} sustento={{ documentos: g.contenido.documentos ?? [], remitente_sin_guia: g.contenido.remitente_sin_guia ?? false }} {...deVentana} />}
+          {ventana === "mtc" && <VentanaDeRegistroMtc actual={g.registro_mtc} {...deVentana} />}
         </>
       )}
     </div>
   );
 }
 
-function Resultado({ g }: { g: Guia }) {
+function Resultado({ g, enCamino }: { g: Guia; enCamino: boolean }) {
   if (g.estado === "RECHAZADA") {
     return (
       <Aviso tono="critico" titulo={`${g.prueba ? "La prueba" : "SUNAT"} rechazó la guía ${g.numero ?? ""}`}>
@@ -155,7 +164,7 @@ function Resultado({ g }: { g: Guia }) {
     );
   }
   if (g.estado === "ACEPTADA") {
-    return <Aviso tono="ok" titulo={`Guía ${g.numero} aceptada`}>Al registrar la salida, la orden toma este número.{g.respondida && <span className="block">Respuesta: {fechaCompleta(g.respondida)}</span>}</Aviso>;
+    return <Aviso tono="ok" titulo={`Guía ${g.numero} aceptada`}>{!enCamino && "Al registrar la salida, la orden toma este número."}{g.respondida && <span className="block">Respuesta: {fechaCompleta(g.respondida)}</span>}</Aviso>;
   }
   return (
     <Aviso tono="alerta" titulo="El servicio todavía no responde: la guía quedó en espera">
@@ -167,20 +176,32 @@ function Resultado({ g }: { g: Guia }) {
 
 const falta = <span className="text-critico">Falta</span>;
 
-function Revision({ c, revisa }: { c: Datos; revisa: boolean }) {
+function Revision({ c, revisa, alAbrir }: { c: Datos; revisa: boolean; /** Para completar lo que no está en la orden. */ alAbrir?: (cual: "documentos" | "mtc") => void }) {
   const parte = (p: Datos["destinatario"]) => p ? <>{p.nombre}<span className="block font-normal text-gris tabular-nums">{p.tipo_documento} {p.numero_documento}</span></> : falta;
   const lugar = (l: Datos["partida"]) => <>{l.direccion ?? falta}<span className="block font-normal text-gris">{l.distrito}, ubigeo {l.ubigeo}</span></>;
   const v = c.vehiculo;
+  const habilitaciones = [v.habilitacion && `${v.placa}: ${v.habilitacion}`, v.habilitacion_carreta && `${v.carreta}: ${v.habilitacion_carreta}`].filter(Boolean);
+  const cambiar = (cual: "documentos" | "mtc", que: string) => alAbrir && <button type="button" onClick={() => alAbrir(cual)} className="block min-h-10 text-sm font-medium text-azul hover:underline" aria-label={`Cambiar ${que}`}>Cambiar</button>;
   return (
     <TarjetaDeDatos grupos={[
-      { titulo: "Quién envía y quién recibe", filas: [["Transportista", parte({ tipo_documento: "RUC", numero_documento: c.transportista.ruc, nombre: c.transportista.nombre })], ["Remitente", parte(c.remitente)], ["Destinatario", parte(c.destinatario)]] },
+      { titulo: "Quién envía y quién recibe", filas: [["Transportista", parte({ tipo_documento: "RUC", numero_documento: c.transportista.ruc, nombre: c.transportista.nombre })], ["Remitente", parte(c.remitente)], ["Destinatario", parte(c.destinatario)], ...(c.pagador ? [["Paga el flete", parte(c.pagador)] as [string, ReactNode]] : [])] },
+      { titulo: "Documentos relacionados", filas: [
+        ["De la carga", <>
+          {c.documentos?.map((d) => <span key={d.tipo + d.numero} className="block tabular-nums">{d.numero} <span className="font-normal text-gris">{d.nombre}</span></span>)}
+          {!c.documentos?.length && (revisa ? falta : "Sin anotar")}
+          {c.remitente_sin_guia && <span className="block font-normal text-gris">El remitente no está obligado a emitir guía.</span>}
+          {cambiar("documentos", "los documentos de la carga")}
+        </>],
+        ["Registro del MTC", <>{c.transportista.registro_mtc ?? "Sin registrar"}{cambiar("mtc", "el registro del MTC")}</>],
+        ["Habilitación del MTC", habilitaciones.length ? habilitaciones.map((h) => <span key={h} className="block tabular-nums">{h}</span>) : "Sin registrar"],
+      ] },
       { titulo: "Traslado", filas: [["Punto de partida", lugar(c.partida)], ["Punto de llegada", lugar(c.llegada)], ["Inicio del traslado", fechaCompleta(c.inicio)]] },
       { titulo: "Unidad y conductor", filas: [
         ["Vehículo", <>{[v.placa, v.carreta].filter(Boolean).join(" + ")}{v.configuracion && <span className="block font-normal text-gris">{v.configuracion}</span>}</>],
         ["Conductor", <>{c.conductor.nombre}<span className="block font-normal text-gris tabular-nums">{c.conductor.tipo_documento} {c.conductor.numero_documento}</span></>],
         ["Licencia", c.conductor.licencia ? <>{c.conductor.licencia}{c.conductor.categoria && ` (${c.conductor.categoria})`}</> : falta],
       ] },
-      { titulo: "Carga", filas: [["Qué se lleva", c.carga.descripcion ?? falta], ["Peso", kilos(c.carga.peso_kg)], ["Bultos", c.carga.bultos?.toLocaleString("es-PE") ?? "Sin indicar"]], nota: revisa ? "Todo viene de la orden ya programada: aquí se revisa, no se escribe." : undefined },
+      { titulo: "Carga", filas: [["Qué se lleva", c.carga.descripcion ?? falta], ["Peso", kilos(c.carga.peso_kg)], ["Bultos", c.carga.bultos?.toLocaleString("es-PE") ?? "Sin indicar"]], nota: revisa ? "Los datos del viaje vienen de la orden ya programada: aquí se revisan, no se escriben." : undefined },
     ]} />
   );
 }
@@ -197,7 +218,7 @@ function Anteriores({ guias }: { guias: Guia[] }) {
               <p className="text-sm wrap-anywhere text-gris">
                 Enviada por {g.autor}, {fechaCompleta(g.emitida)}
                 {g.rechazo && <span className="block">Código {g.rechazo.codigo}: {g.rechazo.mensaje}</span>}
-                {g.anulacion && <span className="block">Anulada por {g.anulacion.autor}, {fechaCompleta(g.anulacion.fecha)}. Motivo: {g.anulacion.motivo}</span>}
+                {g.anulacion && <span className="block">Anulada por {g.anulacion.autor}, con baja el {fechaCompleta(g.anulacion.fecha)}<br />Motivo: {g.anulacion.motivo}</span>}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -208,16 +229,5 @@ function Anteriores({ guias }: { guias: Guia[] }) {
         ))}
       </ul>
     </Tarjeta>
-  );
-}
-
-function VentanaDeAnularGuia({ g, alCerrar, alTerminar }: { g: Guia; alCerrar: () => void; alTerminar: () => void }) {
-  const f = useVentana(() => ({ motivo: "" }));
-  return (
-    <Ventana peligro titulo="Anular guía" accion="Anular guía" enCurso="Anulando…" alCerrar={alCerrar} falla={f.falla} enviando={f.enviando}
-      alEnviar={() => f.enviar({ ruta: `/guias/${g.id}/anulacion`, envio: { motivo: f.datos.motivo.trim() }, faltan: { motivo: !f.datos.motivo.trim() && "Escriba por qué se anula." }, alTerminar })}>
-      <p>La guía {g.numero ?? "en espera"} quedará anulada y no se puede deshacer. La orden se podrá cambiar y necesitará otra guía para salir.</p>
-      <AreaDeTexto autoFocus etiqueta="Motivo" rows={2} maxLength={300} {...f.campo("motivo")} />
-    </Ventana>
   );
 }

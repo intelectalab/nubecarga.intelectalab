@@ -37,7 +37,7 @@ final class EmisorSimulado implements EmisorDeGuias
             throw new EmisorNoResponde('Prueba: el servicio no contesta.');
         }
         DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["guias-de-prueba:{$guia->tenant_id}"]);
-        $numero = 1 + (int) Guia::where('prueba', true)->max('numero');
+        $numero = 1 + (int) Guia::where('prueba', true)->where('tipo', 'TRANSPORTISTA')->max('numero');
 
         return $guia->respuesta_de_prueba === RespuestaDePrueba::Rechaza
             ? new Respuesta(EstadoDeGuia::Rechazada, "prueba-{$guia->clave}", self::SERIE, $numero, 'PRUEBA', 'Rechazo de prueba: así se verá el motivo que envíe SUNAT.')

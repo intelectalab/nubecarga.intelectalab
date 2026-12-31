@@ -2,7 +2,7 @@
 
 namespace App\Modulos\Guias\Dominio;
 
-/** Doc 12. El borrador se usará cuando una guía se prepare sin enviarla. */
+/** Doc 12. El borrador es solo de la guía por evento: se prepara aquí y se emite en SUNAT. */
 enum EstadoDeGuia: string
 {
     case Borrador = 'BORRADOR';
@@ -14,7 +14,7 @@ enum EstadoDeGuia: string
     public function nombre(): string
     {
         return match ($this) {
-            self::Borrador => 'Borrador',
+            self::Borrador => 'Por emitir',
             self::Pendiente => 'En espera',
             self::Aceptada => 'Aceptada',
             self::Rechazada => 'Rechazada',

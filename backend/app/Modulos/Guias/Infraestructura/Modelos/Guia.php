@@ -7,6 +7,7 @@ use App\Compartido\Tenencia\PerteneceATenant;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use App\Modulos\Guias\Dominio\EstadoDeGuia;
 use App\Modulos\Guias\Dominio\RespuestaDePrueba;
+use App\Modulos\Guias\Dominio\TipoDeEvento;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -20,7 +21,7 @@ class Guia extends Model
     protected $attributes = ['estado' => 'PENDIENTE_ENVIO', 'intentos' => 0];
 
     protected $casts = [
-        'estado' => EstadoDeGuia::class, 'prueba' => 'boolean', 'respuesta_de_prueba' => RespuestaDePrueba::class, 'contenido' => 'array', 'numero' => 'integer', 'intentos' => 'integer',
+        'estado' => EstadoDeGuia::class, 'evento' => TipoDeEvento::class, 'baja_en' => 'immutable_datetime', 'prueba' => 'boolean', 'respuesta_de_prueba' => RespuestaDePrueba::class, 'contenido' => 'array', 'numero' => 'integer', 'intentos' => 'integer',
         'fecha_inicio_traslado' => 'immutable_datetime', 'fecha_emision' => 'immutable_datetime', 'ultimo_intento_en' => 'immutable_datetime', 'respondida_en' => 'immutable_datetime', 'anulada_en' => 'immutable_datetime',
     ];
 

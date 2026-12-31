@@ -6,6 +6,7 @@ use App\Compartido\Auditoria\Auditoria;
 use App\Compartido\Http\ErrorDeNegocio;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use App\Modulos\Guias\Aplicacion\EmisionDeGuias;
+use App\Modulos\Guias\Aplicacion\EventosDeGuia;
 use App\Modulos\Guias\Dominio\EstadoDeGuia;
 use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Maestros\Infraestructura\Modelos\Conductor;
@@ -30,7 +31,7 @@ final class SeguimientoDeViaje
 {
     private const CHOCA = 'La unidad o el conductor ya tiene otro viaje en ese horario. Revise las órdenes de esas fechas y vuelva a intentar.';
 
-    public function __construct(private readonly RevisionDeViaje $revision, private readonly Disponibilidad $disponibilidad, private readonly GestionDeIncidencias $incidencias, private readonly Auditoria $auditoria) {}
+    public function __construct(private readonly RevisionDeViaje $revision, private readonly Disponibilidad $disponibilidad, private readonly GestionDeIncidencias $incidencias, private readonly EventosDeGuia $eventos, private readonly Auditoria $auditoria) {}
 
     /**
      * Registra un paso o corrige el que ya estaba.
@@ -144,6 +145,7 @@ final class SeguimientoDeViaje
                 ['estado' => 'CERRADA', 'responsable' => $responsable, 'costo_centimos' => 0, 'cerrada_por' => $actor->id, 'cerrada_en' => now()]);
             $this->auditoria->registrar('CAMBIO_CONDUCTOR', 'viaje', $v->id, $actor->id, $antes,
                 ['nombre' => $v->nombre(), 'conductor' => self::persona($conductorId), 'cuando' => Disponibilidad::hora($fecha), 'motivo' => $motivo], $request);
+            $this->eventos->porCambioDeConductor($v, $conductorId, $fecha, $ubicacion, $request);
         }, 'Otra persona acaba de asignar a ese conductor en las mismas fechas. Elija a otro.');
     }
 
