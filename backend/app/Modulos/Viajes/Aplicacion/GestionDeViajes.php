@@ -19,7 +19,6 @@ use App\Modulos\Viajes\Infraestructura\Disponibilidad;
 use App\Modulos\Viajes\Infraestructura\Modelos\AsignacionDeViaje;
 use App\Modulos\Viajes\Infraestructura\Modelos\SolicitudDeFlete;
 use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -37,7 +36,7 @@ final class GestionDeViajes
         'conductor_id' => 'Elija el conductor.',
     ];
 
-    public function __construct(private readonly RevisionDeViaje $revision, private readonly Auditoria $auditoria, private readonly ContextoTenant $contexto) {}
+    public function __construct(private readonly RevisionDeViaje $revision, private readonly Disponibilidad $disponibilidad, private readonly Auditoria $auditoria, private readonly ContextoTenant $contexto) {}
 
     /**
      * Lo que sale de la solicitud no se cambia desde la orden.
@@ -55,15 +54,8 @@ final class GestionDeViajes
      */
     public function guardar(?string $id, array $datos, ?string $solicitudId, bool $programar, ?int $subtotalVisto, Request $request): Viaje
     {
-        try {
-            return DB::transaction(fn (): Viaje => $this->guardarDentro($id, $datos, $solicitudId, $programar, $subtotalVisto, $request));
-        } catch (QueryException $e) {
-            // La base avisa si otra persona ocupó la unidad o al conductor en ese mismo instante.
-            if ($e->getCode() === '23P01') {
-                throw new ErrorDeNegocio('YA_OCUPADO', 'Otra persona acaba de asignar esa unidad o ese conductor en las mismas fechas. Elija otro.', 409);
-            }
-            throw $e;
-        }
+        return $this->disponibilidad->sinCruces(fn (): Viaje => $this->guardarDentro($id, $datos, $solicitudId, $programar, $subtotalVisto, $request),
+            'Otra persona acaba de asignar esa unidad o ese conductor en las mismas fechas. Elija otro.');
     }
 
     private function guardarDentro(?string $id, array $datos, ?string $solicitudId, bool $programar, ?int $subtotalVisto, Request $request): Viaje

@@ -1,5 +1,8 @@
 <?php
 
+use App\Modulos\Viajes\Dominio\TipoDeHito;
+use App\Modulos\Viajes\Interfaz\IncidenciaController;
+use App\Modulos\Viajes\Interfaz\SeguimientoController;
 use App\Modulos\Viajes\Interfaz\SolicitudController;
 use App\Modulos\Viajes\Interfaz\ViajeController;
 use Illuminate\Support\Facades\Route;
@@ -10,6 +13,8 @@ Route::middleware(['auth', 'throttle:api'])->group(function (): void {
         Route::get('/viajes/resumen', [ViajeController::class, 'resumen']);
         Route::get('/viajes/exportacion', [ViajeController::class, 'exportar']);
         Route::get('/viajes/{id}', [ViajeController::class, 'ver'])->whereUuid('id');
+        Route::get('/viajes/{id}/seguimiento', [SeguimientoController::class, 'ver'])->whereUuid('id');
+        Route::get('/incidencias/{id}/evidencias/{evidencia}/enlace', [IncidenciaController::class, 'enlace'])->whereUuid(['id', 'evidencia']);
         Route::get('/solicitudes-flete', [SolicitudController::class, 'listar']);
         Route::get('/solicitudes-flete/resumen', [SolicitudController::class, 'resumen']);
         Route::get('/solicitudes-flete/exportacion', [SolicitudController::class, 'exportar']);
@@ -24,6 +29,16 @@ Route::middleware(['auth', 'throttle:api'])->group(function (): void {
         Route::whereUuid('id')->group(function (): void {
             Route::put('/viajes/{id}', [ViajeController::class, 'editar']);
             Route::delete('/viajes/{id}', [ViajeController::class, 'descartar']);
+            Route::post('/viajes/{id}/anulacion', [SeguimientoController::class, 'anular']);
+            Route::put('/viajes/{id}/pasos/{tipo}', [SeguimientoController::class, 'registrarPaso'])->whereIn('tipo', array_column(TipoDeHito::cases(), 'value'));
+            Route::get('/viajes/{id}/relevos', [SeguimientoController::class, 'relevos']);
+            Route::post('/viajes/{id}/cambio-de-conductor', [SeguimientoController::class, 'cambiarConductor']);
+            Route::put('/viajes/{id}/termino', [SeguimientoController::class, 'cambiarTermino']);
+            Route::post('/viajes/{id}/incidencias', [IncidenciaController::class, 'registrar']);
+            Route::post('/incidencias/{id}/retorno', [IncidenciaController::class, 'retomar']);
+            Route::post('/incidencias/{id}/cierre', [IncidenciaController::class, 'cerrar']);
+            Route::post('/incidencias/{id}/anulacion', [IncidenciaController::class, 'anular']);
+            Route::post('/incidencias/{id}/evidencias', [IncidenciaController::class, 'subirEvidencia']);
             Route::put('/solicitudes-flete/{id}', [SolicitudController::class, 'editar']);
             Route::post('/solicitudes-flete/{id}/anulacion', [SolicitudController::class, 'anular']);
         });

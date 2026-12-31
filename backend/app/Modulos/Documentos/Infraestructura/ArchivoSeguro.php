@@ -4,6 +4,7 @@ namespace App\Modulos\Documentos\Infraestructura;
 
 use App\Compartido\Http\ErrorDeNegocio;
 use App\Compartido\Tenencia\ContextoTenant;
+use App\Modulos\Viajes\Infraestructura\Modelos\Evidencia;
 use finfo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -71,7 +72,7 @@ final class ArchivoSeguro
     }
 
     /** Enlace firmado que deja de funcionar a los 2 minutos. */
-    public function enlace(DocumentoAdjunto $documento, string $nombre): string
+    public function enlace(DocumentoAdjunto|Evidencia $documento, string $nombre): string
     {
         return Storage::disk()->temporaryUrl($documento->ruta_s3, now()->addMinutes(2), [
             'ResponseContentType' => $documento->tipo_mime,

@@ -39,6 +39,8 @@ export type Viaje = {
   declarado: string | null;
   peso_kg: number | null;
   subtotal: number | null;
+  /** «V001-1234», «Sin guía» o «Sin emitir». */
+  guia: string | null;
   salida: string | null;
   fuera_de_tarifario: boolean;
 };

@@ -40,6 +40,8 @@ final class Relato
         'convenio' => 'Para', 'tipo_carga' => 'Carga', 'cobro' => 'Se cobra', 'forma' => 'Se cobra', 'precio' => 'Precio sin IGV', 'porcentaje' => 'Porcentaje', 'costo' => 'Costo por km', 'desde' => 'Desde', 'hasta' => 'Hasta',
         'cliente' => 'Cliente', 'ruta' => 'Ruta', 'total' => 'Total con IGV', 'valida_hasta' => 'Válida hasta', 'motivo_bajo_costo' => 'Menor al costo porque', 'motivo_rechazo' => 'Motivo', 'para' => 'Para', 'copia' => 'Copia',
         'unidad' => 'Unidad', 'salida' => 'Salida', 'fin' => 'Fin estimado', 'peso' => 'Peso', 'fecha_requerida' => 'La necesita', 'origen' => 'Se recoge en', 'destino' => 'Se entrega en', 'flete' => 'Flete sin IGV', 'cotizacion' => 'Cotización', 'motivo' => 'Motivo',
+        'paso' => 'Paso', 'incidencia' => 'Incidencia', 'que' => 'Qué fue', 'cuando' => 'Cuándo', 'lugar' => 'Dónde', 'odometro' => 'Odómetro', 'descripcion' => 'Detalle', 'retomo' => 'Retomó el viaje',
+        'guia' => 'Guía', 'guia_excepcion' => 'Sale sin guía porque', 'observacion' => 'Observación', 'responsable' => 'Por causa de', 'costo_total' => 'Costo',
         'logo' => 'Logo', 'correo' => 'Correo', 'condiciones' => 'Condiciones',
         'todas_las_sucursales' => 'Todas las sucursales', 'sucursales' => 'Sucursales',
         'excepciones' => 'Excepciones', 'sesiones_cerradas' => 'Sesiones cerradas', 'segundo_factor' => 'Segundo factor',
@@ -153,7 +155,7 @@ final class Relato
             $campo === 'cobro' => mb_strtolower(ModeloDeTarifa::tryFrom((string) $valor)?->nombre() ?? 'de otra forma'),
             $campo === 'forma' => mb_strtolower(FormaDeRecargo::tryFrom((string) $valor)?->nombre() ?? 'de otra forma'),
             $campo === 'porcentaje' => rtrim(rtrim(sprintf('%d.%02d', intdiv((int) $valor, 100), (int) $valor % 100), '0'), '.').' %',
-            in_array($campo, ['precio', 'costo', 'total', 'flete'], true) => Dinero::escrito((int) $valor),
+            in_array($campo, ['precio', 'costo', 'costo_total', 'total', 'flete'], true) => Dinero::escrito((int) $valor),
             $campo === 'motivo_rechazo' => mb_strtolower(MotivoDeRechazo::tryFrom((string) $valor)?->nombre() ?? 'otro'),
             is_bool($valor) => $valor ? 'sí' : 'no',
             $valor === null, $valor === [], $valor === '' => 'ninguna',
@@ -166,6 +168,7 @@ final class Relato
             $campo === 'tipo' => TipoDeUnidad::tryFrom((string) $valor)?->nombre() ?? 'Otro',
             $campo === 'carroceria' => $this->catalogo->carrocerias()[$valor] ?? 'Otra',
             in_array($campo, ['carga_util_kg', 'peso'], true) => number_format((int) $valor).' kg',
+            $campo === 'odometro' => number_format((int) $valor).' km',
             $campo === 'km_reales' => number_format((int) $valor).' km',
             $campo === 'condicion_pago_dias' => match ((int) $valor) {
                 0 => 'al contado', 1 => '1 día', default => "{$valor} días"

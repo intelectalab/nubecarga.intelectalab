@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Aviso, Boton, Confirmacion, Dialogo, Etiqueta, Tarjeta } from "@/components/ui";
+import { abrirArchivo } from "@/lib/abrirArchivo";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { fechaCompleta, fechaCorta } from "@/lib/fechas";
@@ -51,17 +52,11 @@ export function DocumentosAdjuntos({ ruta, titular, gestiona, alRetirar, nota, a
   }
 
   async function ver(documento: Documento) {
-    // La pestaña se abre con el clic: si se espera a la API, el navegador la bloquea.
-    const pestana = window.open("", "_blank");
-    if (pestana) pestana.opener = null;
     setAbriendo(documento.id);
     setSinAbrir(undefined);
     try {
-      const { url } = await pedir<{ url: string }>(`/documentos/${documento.id}/enlace`);
-      if (pestana) pestana.location.replace(url);
-      else window.location.assign(url);
+      await abrirArchivo(`/documentos/${documento.id}/enlace`);
     } catch (causa) {
-      pestana?.close();
       setSinAbrir(comoErrorDeApi(causa));
     } finally {
       setAbriendo(undefined);

@@ -2,10 +2,14 @@
 
 namespace App\Modulos\Viajes\Infraestructura;
 
+use App\Compartido\Http\ErrorDeNegocio;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
+use App\Modulos\Viajes\Dominio\EstadoDeViaje;
 use App\Modulos\Viajes\Infraestructura\Modelos\AsignacionDeViaje;
 use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /** Qué unidades y conductores ya están ocupados. Mira toda la empresa: la flota no se separa por sucursal. */
@@ -33,6 +37,31 @@ final class Disponibilidad
         }
 
         return $ocupados;
+    }
+
+    /** En qué otro viaje sigue en la carretera, o null. */
+    public function enCamino(Usuario $actor, string $campo, string $id, string $exceptoViaje): ?string
+    {
+        $otro = Viaje::where($campo, $id)->whereIn('estado', [EstadoDeViaje::EnRuta, EstadoDeViaje::Incidencia])->whereKeyNot($exceptoViaje)->first();
+
+        return $otro === null ? null : (Viaje::query()->visiblePara($actor)->whereKey($otro->id)->exists() ? "en la orden {$otro->numero}" : 'en una orden de otra sucursal');
+    }
+
+    /**
+     * Todo o nada. La base avisa si dos viajes ocuparían a la misma unidad o conductor, aunque se guarden en el mismo instante.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $hacer
+     * @return T
+     */
+    public function sinCruces(Closure $hacer, string $mensaje): mixed
+    {
+        try {
+            return DB::transaction($hacer);
+        } catch (QueryException $e) {
+            throw $e->getCode() === '23P01' ? new ErrorDeNegocio('YA_OCUPADO', $mensaje, 409) : $e;
+        }
     }
 
     /** Carga útil que fija la norma ese día para la combinación, o null si no figura (Anexo III). */

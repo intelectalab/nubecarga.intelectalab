@@ -24,7 +24,7 @@ const COLUMNAS: Columna<Viaje>[] = [
   { clave: "carga", titulo: "Carga", ordenable: true, celda: (v) => <>{v.carga}{v.peso_kg !== null && <span className="block whitespace-nowrap text-gris tabular-nums">{kilos(v.peso_kg)}</span>}</> },
   { clave: "flete", titulo: "Flete", ordenable: true, celda: (v) => <span className="font-semibold whitespace-nowrap tabular-nums">{v.subtotal === null ? "—" : soles(v.subtotal)}</span> },
   { clave: "salida", titulo: "Salida", ordenable: true, celda: (v) => v.salida ? <span className="whitespace-nowrap">{diaDe(aLocal(v.salida).slice(0, 10))}<span className="block text-gris tabular-nums">{aLocal(v.salida).slice(11)}</span></span> : "—" },
-  { clave: "guia", titulo: "Guía", celda: (v) => <span className="whitespace-nowrap text-gris">{v.numero === null ? "—" : "Sin emitir"}</span> },
+  { clave: "guia", titulo: "Guía", celda: (v) => <span className={`whitespace-nowrap ${v.guia?.includes("-") ? "" : "text-gris"}`}>{v.guia ?? "—"}</span> },
   { clave: "estado", titulo: "Estado", ordenable: true, celda: (v) => <Etiqueta ajustar tono={ESTADOS[v.estado].tono}>{ESTADOS[v.estado].nombre}</Etiqueta> },
 ];
 

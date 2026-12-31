@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSesion } from "@/components/marco/sesion";
-import { Boton, Confirmacion, Dialogo, EncabezadoDeFicha, Etiqueta, Tarjeta, TarjetaDeDatos, TarjetaPendiente } from "@/components/ui";
+import { Aviso, Boton, Confirmacion, Dialogo, EncabezadoDeFicha, Etiqueta, Tarjeta, TarjetaDeDatos, TarjetaPendiente } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
@@ -14,9 +14,17 @@ import { soles } from "../tarifario/conceptos";
 import { Renglon } from "../tarifario/Resultado";
 import { ConPermiso } from "./ConPermiso";
 import { FormularioDeViaje } from "./FormularioDeViaje";
+import { Historial } from "./seguimiento/Historial";
+import { Incidencias, type AccionDeIncidencia } from "./seguimiento/Incidencias";
+import { Recorrido } from "./seguimiento/Recorrido";
+import type { Incidencia, Paso, Seguimiento } from "./seguimiento/tipos";
+import { VentanaDeAnularIncidencia, VentanaDeCierre, VentanaDeEvidencia, VentanaDeIncidencia, VentanaDeRetorno } from "./seguimiento/VentanasDeIncidencia";
+import { VentanaDeAnulacion, VentanaDeConductor, VentanaDePaso, VentanaDeTermino } from "./seguimiento/VentanasDelViaje";
 import { ESTADOS, kilos, nombreDe, placasDe, RUTA, RUTA_SOLICITUDES, type FichaViaje, type Opciones } from "./tipos";
 
-/** Un borrador se sigue llenando; una programada se muestra y se corrige con «Editar». */
+type Abierta = { cual: "paso"; paso: Paso } | { cual: "conductor" | "termino" | "anulacion" | "incidencia" } | { cual: AccionDeIncidencia; i: Incidencia };
+
+/** Un borrador se sigue llenando. Una programada se corrige con «Editar» hasta que sale; desde ahí se registra lo que pasa. */
 export function FichaDeViaje({ id }: { id: string }) {
   return <ConPermiso><Contenido id={id} /></ConPermiso>;
 }
@@ -24,9 +32,10 @@ export function FichaDeViaje({ id }: { id: string }) {
 function Contenido({ id }: { id: string }) {
   const { puede } = useSesion();
   const router = useRouter();
-  const [abierto, setAbierto] = useState<{ v: FichaViaje; opciones?: Opciones; vuelta: number }>();
+  const [abierto, setAbierto] = useState<{ v: FichaViaje; s?: Seguimiento; opciones?: Opciones; vuelta: number }>();
   const [editando, setEditando] = useState(false);
   const [descartando, setDescartando] = useState(false);
+  const [ventana, setVentana] = useState<Abierta>();
   const [falla, setFalla] = useState<ErrorDeApi>();
   const [vuelta, setVuelta] = useState(0);
   const programa = puede("PROGRAMAR_VIAJES");
@@ -34,18 +43,26 @@ function Contenido({ id }: { id: string }) {
   useEffect(() => {
     let vigente = true;
     pedir<FichaViaje>(`/viajes/${encodeURIComponent(id)}`)
-      .then(async (v) => ({ v, opciones: programa && v.se_edita ? await pedir<Opciones>("/viajes/opciones") : undefined, vuelta }))
+      .then(async (v) => {
+        const [opciones, s] = await Promise.all([programa && v.se_edita ? pedir<Opciones>("/viajes/opciones") : undefined, v.numero !== null ? pedir<Seguimiento>(`/viajes/${v.id}/seguimiento`) : undefined]);
+        return { v, s, opciones, vuelta };
+      })
       .then((nuevo) => { if (vigente) { setAbierto(nuevo); setEditando(false); setFalla(undefined); } })
       .catch((causa) => { if (vigente) setFalla(comoErrorDeApi(causa)); });
     return () => { vigente = false; };
   }, [id, vuelta, programa]);
 
   // Next guarda la página oculta al salir: al volver se pide de nuevo, sin cambios a medio escribir.
-  useEffect(() => () => { setAbierto(undefined); setEditando(false); setDescartando(false); }, []);
+  useEffect(() => () => { setAbierto(undefined); setEditando(false); setDescartando(false); setVentana(undefined); }, []);
 
   const v = abierto?.v;
   const borrador = v?.estado === "BORRADOR";
   const placas = v && placasDe(v);
+  const s = abierto?.s;
+  const detenido = v?.estado === "INCIDENCIA";
+  // El paso que sigue al último registrado.
+  const siguiente = s?.puede.registrar_pasos ? s.pasos[s.pasos.findLastIndex((p) => p.hecho) + 1] : undefined;
+  const deVentana = { alCerrar: () => setVentana(undefined), alTerminar: (mensaje: string) => { setVentana(undefined); avisar(mensaje); setVuelta((n) => n + 1); } };
   return (
     <div className="grid grid-cols-1 gap-5">
       <Link href={RUTA} className="w-fit text-sm font-medium text-azul hover:underline">← Volver a órdenes de viaje</Link>
@@ -63,8 +80,18 @@ function Contenido({ id }: { id: string }) {
             nombre={nombreDe(v)}
             detalle={`${v.cliente} · ${v.ruta}`}
             estado={<Etiqueta ajustar tono={ESTADOS[v.estado].tono}>{ESTADOS[v.estado].nombre}</Etiqueta>}
-            acciones={abierto.opciones && !editando && (borrador ? <Boton tono="linea" tamano="chico" onClick={() => setDescartando(true)}>Descartar borrador</Boton> : <Boton tono="linea" tamano="chico" onClick={() => setEditando(true)}>Editar</Boton>)}
+            acciones={programa && !editando && <>
+              {borrador && <Boton tono="linea" tamano="chico" onClick={() => setDescartando(true)}>Descartar borrador</Boton>}
+              {s?.puede.anular && <Boton tono="linea" tamano="chico" onClick={() => setVentana({ cual: "anulacion" })}>Anular</Boton>}
+              {!borrador && abierto.opciones && <Boton tono="linea" tamano="chico" onClick={() => setEditando(true)}>Editar</Boton>}
+              {s?.puede.salir && <Boton tamano="chico" onClick={() => setVentana({ cual: "paso", paso: s.pasos[0] })}>Registrar salida</Boton>}
+              {s?.puede.cambiar_conductor && <Boton tono="linea" tamano="chico" onClick={() => setVentana({ cual: "conductor" })}>Cambiar conductor</Boton>}
+              {s?.puede.registrar_incidencia && <Boton tono="linea" tamano="chico" onClick={() => setVentana({ cual: "incidencia" })}>Registrar incidencia</Boton>}
+              {siguiente && !(detenido && siguiente.tipo === "DESCARGADO") && <Boton tamano="chico" onClick={() => setVentana({ cual: "paso", paso: siguiente })}>Registrar {siguiente.nombre.toLowerCase()}</Boton>}
+            </>}
           />
+          {!editando && s?.anulacion && <Aviso titulo="Orden anulada">{s.anulacion.autor}, {fechaCompleta(s.anulacion.fecha)}<span className="block">Motivo: {s.anulacion.motivo}</span></Aviso>}
+          {!editando && s && s.avisos.length > 0 && <Aviso tono="alerta" titulo="Por revisar"><ul className={s.avisos.length > 1 ? "list-disc pl-5" : ""}>{s.avisos.map((a) => <li key={a}>{a}</li>)}</ul></Aviso>}
           {abierto.opciones && (borrador || editando) ? (
             <FormularioDeViaje key={abierto.vuelta} opciones={abierto.opciones} guardado={v} alCancelar={editando ? () => setEditando(false) : undefined} alGuardar={(nuevo, programo) => {
               avisar(!programo ? "Se guardó el borrador." : borrador ? `Se programó la orden ${nuevo.numero}.` : `Se guardaron los cambios de la orden ${nuevo.numero}.`);
@@ -72,36 +99,40 @@ function Contenido({ id }: { id: string }) {
             }} />
           ) : (
             <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <TarjetaDeDatos grupos={[
-                { titulo: "Viaje", filas: [
-                  ["Cliente", v.cliente],
-                  ["Ruta", `${v.ruta} (${v.km.toLocaleString("es-PE")} km)`],
-                  ["Se recoge en", <>{v.origen_direccion ?? "Sin dirección"}<span className="block font-normal text-gris">{v.origen_distrito}</span></>],
-                  ["Se entrega en", <>{v.destino_direccion ?? "Sin dirección"}<span className="block font-normal text-gris">{v.destino_distrito}</span></>],
-                  ["Sale", v.salida ? fechaCompleta(v.salida) : "Sin fecha"],
-                  ["Termina (estimado)", v.fin ? fechaCompleta(v.fin) : "Sin fecha"],
-                  ["Regreso", v.vuelve_vacio ? "Vuelve vacío" : "No se incluye"],
-                  ["Sucursal", v.sucursal ?? "Toda la empresa"],
-                ] },
-                { titulo: "Unidad y conductor", filas: [
-                  ["Unidad", placas ?? "Sin asignar"],
-                  ["Configuración", v.configuracion ?? "—"],
-                  ["Conductor", v.conductor ?? "Sin asignar"],
-                  ["Carga útil de la unidad", kilos(v.carga_util_kg)],
-                  ["Carga útil según la norma", v.carga_util_norma_kg === null ? "No figura" : kilos(v.carga_util_norma_kg)],
-                ] },
-                { titulo: "Carga", filas: [
-                  ["Tipo", v.carga],
-                  ["Qué se lleva", v.descripcion_carga ?? "Sin detalle"],
-                  ["Declarado", v.declarado ?? "Sin declarar"],
-                  ["Peso", kilos(v.peso_kg)],
-                ] },
-                { titulo: "Registro", filas: [
-                  ["Solicitud", v.solicitud ? <Link href={`${RUTA_SOLICITUDES}/${v.solicitud_id}`} className="text-azul hover:underline">{v.solicitud}</Link> : "Sin solicitud"],
-                  ["Creada por", `${v.autor}, ${fechaCompleta(v.creada)}`],
-                  ["Programada por", v.programada ? `${v.programador}, ${fechaCompleta(v.programada)}` : "Todavía no"],
-                ] },
-              ]} />
+              <div className="grid grid-cols-1 gap-5">
+                {s && !s.anulacion && <Recorrido s={s} gestiona={programa} detenido={detenido} alAbrir={(paso) => setVentana({ cual: "paso", paso })} />}
+                {s && (s.incidencias.length > 0 || s.puede.registrar_incidencia) && <Incidencias lista={s.incidencias} gestiona={programa} alAbrir={(cual, i) => setVentana({ cual, i })} />}
+                <TarjetaDeDatos grupos={[
+                  { titulo: "Viaje", filas: [
+                    ["Cliente", v.cliente],
+                    ["Ruta", `${v.ruta} (${v.km.toLocaleString("es-PE")} km)`],
+                    ["Se recoge en", <>{v.origen_direccion ?? "Sin dirección"}<span className="block font-normal text-gris">{v.origen_distrito}</span></>],
+                    ["Se entrega en", <>{v.destino_direccion ?? "Sin dirección"}<span className="block font-normal text-gris">{v.destino_distrito}</span></>],
+                    ["Sale", v.salida ? fechaCompleta(v.salida) : "Sin fecha"],
+                    ["Termina (estimado)", <>{v.fin ? fechaCompleta(v.fin) : "Sin fecha"}{programa && s?.puede.cambiar_termino && <button type="button" onClick={() => setVentana({ cual: "termino" })} className="ml-3 min-h-10 text-sm font-medium text-azul hover:underline" aria-label="Cambiar hora de término">Cambiar</button>}</>],
+                    ["Regreso", v.vuelve_vacio ? "Vuelve vacío" : "No se incluye"],
+                    ["Sucursal", v.sucursal ?? "Toda la empresa"],
+                  ] },
+                  { titulo: "Unidad y conductor", filas: [
+                    ["Unidad", placas ?? "Sin asignar"],
+                    ["Configuración", v.configuracion ?? "—"],
+                    ["Conductor", <>{v.conductor ?? "Sin asignar"}{s?.conductores.slice(0, -1).map((c) => <span key={c.desde} className="block text-sm font-normal text-gris">Antes: {c.nombre}, desde el {fechaCompleta(c.desde)}</span>)}</>],
+                    ["Carga útil de la unidad", kilos(v.carga_util_kg)],
+                    ["Carga útil según la norma", v.carga_util_norma_kg === null ? "No figura" : kilos(v.carga_util_norma_kg)],
+                  ] },
+                  { titulo: "Carga", filas: [
+                    ["Tipo", v.carga],
+                    ["Qué se lleva", v.descripcion_carga ?? "Sin detalle"],
+                    ["Declarado", v.declarado ?? "Sin declarar"],
+                    ["Peso", kilos(v.peso_kg)],
+                  ] },
+                  { titulo: "Registro", filas: [
+                    ["Solicitud", v.solicitud ? <Link href={`${RUTA_SOLICITUDES}/${v.solicitud_id}`} className="text-azul hover:underline">{v.solicitud}</Link> : "Sin solicitud"],
+                    ["Creada por", `${v.autor}, ${fechaCompleta(v.creada)}`],
+                    ["Programada por", v.programada ? `${v.programador}, ${fechaCompleta(v.programada)}` : "Todavía no"],
+                  ] },
+                ]} />
+              </div>
               <div className="grid grid-cols-1 gap-5">
                 <Tarjeta>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-linea px-4 py-3">
@@ -116,10 +147,20 @@ function Contenido({ id }: { id: string }) {
                     </dl>
                   )}
                 </Tarjeta>
-                <TarjetaPendiente titulo="Durante y después del viaje" cifras={["Guía", "Hitos", "Incidencias", "Detracción", "Gastos", "Liquidación"]} cuando="se llenará al construir el seguimiento del viaje, las guías y la liquidación." />
+                <TarjetaPendiente titulo="Durante y después del viaje" cifras={["Guía electrónica", "Detracción", "Gastos", "Liquidación"]} cuando={v.estado === "DESCARGADO" ? "el viaje ya descargó y su liquidación se abrirá aquí cuando exista ese módulo." : "se llenará al construir las guías, los gastos y la liquidación."} />
+                {s && s.historial.length > 0 && <Historial eventos={s.historial} />}
               </div>
             </div>
           )}
+          {ventana?.cual === "paso" && s && <VentanaDePaso v={v} paso={ventana.paso} guia={s.guia} {...deVentana} />}
+          {ventana?.cual === "conductor" && <VentanaDeConductor v={v} {...deVentana} />}
+          {ventana?.cual === "termino" && <VentanaDeTermino v={v} {...deVentana} />}
+          {ventana?.cual === "anulacion" && <VentanaDeAnulacion v={v} {...deVentana} />}
+          {ventana?.cual === "incidencia" && <VentanaDeIncidencia v={v} {...deVentana} />}
+          {ventana?.cual === "retorno" && <VentanaDeRetorno i={ventana.i} {...deVentana} />}
+          {ventana?.cual === "cierre" && <VentanaDeCierre i={ventana.i} {...deVentana} />}
+          {ventana?.cual === "anular" && <VentanaDeAnularIncidencia i={ventana.i} {...deVentana} />}
+          {ventana?.cual === "evidencia" && <VentanaDeEvidencia i={ventana.i} {...deVentana} />}
           {descartando && <Descarte v={v} alCerrar={() => setDescartando(false)} alTerminar={() => { avisar("Se descartó el borrador."); router.replace(RUTA); }} />}
         </>
       )}

@@ -2,7 +2,7 @@
 
 namespace App\Modulos\Viajes\Dominio;
 
-/** La máquina de estados del doc 05. Los pasos después de «Programado» llegan con la ficha del viaje. */
+/** La máquina de estados del doc 05. «Cerrado» llega con la liquidación. */
 enum EstadoDeViaje: string
 {
     case Borrador = 'BORRADOR';
@@ -30,5 +30,11 @@ enum EstadoDeViaje: string
     public function seEdita(): bool
     {
         return $this === self::Borrador || $this === self::Programado;
+    }
+
+    /** Salió y todavía no descarga, avance o esté detenido. */
+    public function vaEnCamino(): bool
+    {
+        return $this === self::EnRuta || $this === self::Incidencia;
     }
 }

@@ -159,7 +159,7 @@ final class ViajeController
             $filas->map(fn (Viaje $v) => [
                 $v->numero ?? 'Borrador', $v->cliente_nombre, $v->ruta_nombre, $v->vehiculo_placa ? Placa::mostrar($v->vehiculo_placa) : null, $v->remolque_placa ? Placa::mostrar($v->remolque_placa) : null, $v->configuracion,
                 $v->conductor_nombre, $v->carga_nombre, CargaRecibida::escrita($v->cantidad_declarada, $v->unidad_medida), $v->peso_canonico_kg, $v->subtotal_centimos === null ? null : $v->subtotal_centimos / 100,
-                $hora($v->fecha_programada), $hora($v->fecha_fin_estimada), $v->numero === null ? null : 'Sin emitir',
+                $hora($v->fecha_programada), $hora($v->fecha_fin_estimada), self::guia($v),
                 new Marca($v->estado->nombre(), match ($v->estado) {
                     EstadoDeViaje::Descargado, EstadoDeViaje::Cerrado => 'ok', EstadoDeViaje::Incidencia => 'alerta', EstadoDeViaje::Anulado => 'critico', default => 'neutro'
                 }),
@@ -215,8 +215,17 @@ final class ViajeController
             'id' => $v->id, 'numero' => $v->numero, 'estado' => $v->estado->value, 'cliente' => $v->cliente_nombre, 'ruta' => $v->ruta_nombre,
             'unidad' => $v->vehiculo_placa ? Placa::mostrar($v->vehiculo_placa) : null, 'carreta' => $v->remolque_placa ? Placa::mostrar($v->remolque_placa) : null, 'conductor' => $v->conductor_nombre,
             'carga' => $v->carga_nombre, 'declarado' => CargaRecibida::escrita($v->cantidad_declarada, $v->unidad_medida), 'peso_kg' => $v->peso_canonico_kg, 'subtotal' => $v->subtotal_centimos,
-            'salida' => $v->fecha_programada?->toIso8601String(), 'fuera_de_tarifario' => $v->origen_precio === 'MANUAL',
+            'guia' => self::guia($v), 'salida' => $v->fecha_programada?->toIso8601String(), 'fuera_de_tarifario' => $v->origen_precio === 'MANUAL',
         ];
+    }
+
+    private static function guia(Viaje $v): ?string
+    {
+        return $v->guia_numero ?? match (true) {
+            $v->numero === null, $v->estado === EstadoDeViaje::Anulado => null,
+            $v->guia_excepcion !== null => 'Sin guía',
+            default => 'Sin emitir',
+        };
     }
 
     private function datos(array|object $datos, int $estado = 200): JsonResponse
