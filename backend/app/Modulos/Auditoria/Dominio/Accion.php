@@ -78,6 +78,8 @@ final class Accion
         'GUIA_ACEPTADA' => 'Guía aceptada',
         'GUIA_RECHAZADA' => 'Guía rechazada',
         'GUIA_SIN_RESPUESTA' => 'Envío de guía sin respuesta',
+        'REINTENTO_GUIA' => 'Volvió a enviar una guía',
+        'DESCARGO_GUIA' => 'Descargó guías',
         'ANULO_GUIA' => 'Anuló una guía',
         'SUBIO_DOCUMENTO' => 'Subió',
         'RENOVO_DOCUMENTO' => 'Renovó',

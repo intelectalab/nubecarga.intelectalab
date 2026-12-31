@@ -187,6 +187,7 @@ final class ViajeController
             'unidad' => ['nullable', 'uuid'],
             'estado' => ['nullable', Rule::enum(EstadoDeViaje::class)],
             'modalidad' => ['nullable', Rule::in(['PROPIO', 'TERCERIZADO'])],
+            'guia' => ['nullable', Rule::in(['CON_GUIA', 'PENDIENTE_ENVIO', 'RECHAZADA', 'SIN_EMITIR', 'SIN_GUIA'])],
             'desde' => ['nullable', 'date_format:Y-m-d'],
             'hasta' => ['nullable', 'date_format:Y-m-d'],
         ]);

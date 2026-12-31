@@ -7,6 +7,7 @@ use App\Compartido\Http\ErrorDeNegocio;
 use App\Modulos\Guias\Dominio\EstadoDeGuia;
 use App\Modulos\Guias\Dominio\RespuestaDePrueba;
 use App\Modulos\Guias\Infraestructura\EnviarGuia;
+use App\Modulos\Guias\Infraestructura\GuardarArchivosDeGuia;
 use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Viajes\Dominio\EstadoDeViaje;
 use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
@@ -73,12 +74,30 @@ final class EmisionDeGuias
         return $guia->refresh();
     }
 
+    /** Sin esperar al siguiente intento automático, que sigue programado. */
+    public function reintentar(string $guiaId, Request $request): Guia
+    {
+        $guia = Guia::findOrFail($guiaId);
+        $v = Viaje::query()->visiblePara($request->user())->findOrFail($guia->viaje_id);
+        if ($guia->estado !== EstadoDeGuia::Pendiente) {
+            throw new ErrorDeNegocio('ESTADO_NO_PERMITE', "La guía de la {$v->nombre()} ya tiene respuesta: está en «{$guia->estado->nombre()}».", 409);
+        }
+        if ($guia->prueba !== $this->emisor->esDePrueba()) {
+            throw new ErrorDeNegocio('OTRO_EMISOR', $guia->prueba ? 'Es una guía de prueba y la emisión de prueba está apagada. Anúlela y emita otra.' : self::SIN_CONEXION, 409);
+        }
+        $this->auditoria->registrar('REINTENTO_GUIA', 'guia_remision', $guia->id, $request->user()->id, despues: ['nombre' => $v->nombre()], request: $request);
+        $this->intentar($guia->id);
+
+        return $guia->refresh();
+    }
+
     /** Un intento de envío, o de saber qué resolvió SUNAT. Devuelve si hay que volver a intentar. */
     public function intentar(string $guiaId): bool
     {
         return DB::transaction(function () use ($guiaId): bool {
             $guia = Guia::lockForUpdate()->findOrFail($guiaId);
-            if ($guia->estado !== EstadoDeGuia::Pendiente) {
+            // Una guía de prueba que quedó en espera nunca se envía al emisor de verdad.
+            if ($guia->estado !== EstadoDeGuia::Pendiente || $guia->prueba !== $this->emisor->esDePrueba()) {
                 return false;
             }
             $guia->forceFill(['intentos' => $guia->intentos + 1, 'ultimo_intento_en' => now()]);
@@ -99,6 +118,9 @@ final class EmisionDeGuias
             }
             $guia->forceFill(['estado' => $r->estado, 'respondida_en' => now(), 'codigo_respuesta_sunat' => $r->codigo, 'mensaje_sunat' => mb_substr((string) $r->mensaje, 0, 1000)])->save();
             $aceptada = $r->estado === EstadoDeGuia::Aceptada;
+            if ($aceptada) {
+                GuardarArchivosDeGuia::dispatch($guia->tenant_id, $guia->id)->afterCommit();
+            }
             $this->auditoria->registrar($aceptada ? 'GUIA_ACEPTADA' : 'GUIA_RECHAZADA', 'guia_remision', $guia->id, null,
                 despues: ['nombre' => $orden, 'guia' => $guia->nombre()] + ($aceptada ? [] : ['respuesta' => "{$r->codigo}: ".rtrim((string) $r->mensaje, '. ')]));
 

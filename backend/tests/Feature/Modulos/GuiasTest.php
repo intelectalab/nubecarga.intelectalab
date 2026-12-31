@@ -9,12 +9,15 @@ use App\Modulos\Guias\Aplicacion\Respuesta;
 use App\Modulos\Guias\Dominio\EstadoDeGuia;
 use App\Modulos\Guias\Infraestructura\EmisorSimulado;
 use App\Modulos\Guias\Infraestructura\EnviarGuia;
+use App\Modulos\Guias\Infraestructura\GuardarArchivosDeGuia;
+use App\Modulos\Guias\Infraestructura\ListaDeGuias;
 use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Guias\Infraestructura\SinEmisor;
 use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
@@ -25,7 +28,15 @@ use Tests\ConViajes;
 /** Emitir la guía desde la orden, con el emisor simulado, y qué cambia para la salida (doc 12). */
 final class GuiasTest extends CasoConBase
 {
-    use ConEmpresas, ConViajes;
+    use ConEmpresas, ConViajes {
+        ConEmpresas::setUp as private prepararEmpresa;
+    }
+
+    protected function setUp(): void
+    {
+        $this->prepararEmpresa();
+        Storage::fake();
+    }
 
     private function orden(array $cambios = []): string
     {
@@ -143,11 +154,12 @@ final class GuiasTest extends CasoConBase
         $this->assertStringContainsString('en espera', $this->pedir('GET', "/viajes/{$id}/seguimiento")->json('data.avisos.0'));
         $this->pedir('GET', '/viajes')->assertJsonPath('data.0.guia', 'Sin guía');
 
-        // El servicio vuelve cuando la unidad ya está en ruta.
-        $this->app->bind(EmisorDeGuias::class, fn () => $this->queContesta(new Respuesta(EstadoDeGuia::Aceptada, 'x1', 'T001', 7)));
+        // El servicio vuelve al tercer intento, cuando la unidad ya está en ruta.
         $guia = $this->en(null, fn () => Guia::first());
-        (new EnviarGuia($this->tenant, $guia->id))->handle($this->contexto(), $this->app->make(EmisionDeGuias::class));
-        $this->pedir('GET', '/viajes')->assertJsonPath('data.0.guia', 'T001-7');
+        foreach ([1, 2] as $_) {
+            (new EnviarGuia($this->tenant, $guia->id))->withFakeQueueInteractions()->handle($this->contexto(), $this->app->make(EmisionDeGuias::class));
+        }
+        $this->pedir('GET', '/viajes')->assertJsonPath('data.0.guia', 'PRUE-1');
         $s = $this->pedir('GET', "/viajes/{$id}/seguimiento");
         $this->assertStringContainsString('ya está aceptada', $s->json('data.avisos.0'));
         // Lo que se anotó al salir se conserva.
@@ -168,6 +180,7 @@ final class GuiasTest extends CasoConBase
         $this->assertFalse($this->en(null, fn () => $this->app->make(EmisionDeGuias::class)->intentar($guia)));
         $this->assertFalse($this->en(null, fn () => $this->app->make(EmisionDeGuias::class)->intentar($guia)));
         $this->assertSame(['emitir', 'consultar'], $emisor->llamadas);
+        Queue::assertPushed(GuardarArchivosDeGuia::class, 1);
     }
 
     #[Test]
@@ -277,11 +290,20 @@ final class GuiasTest extends CasoConBase
             $this->pedir('GET', "/viajes/{$id}/guia")->assertNotFound();
             $this->emitir($id)->assertNotFound();
             $this->pedir('POST', "/guias/{$guia}/anulacion", ['motivo' => 'x'])->assertNotFound();
+            $this->pedir('POST', "/guias/{$guia}/reintento")->assertNotFound();
+            $this->pedir('GET', "/guias/{$guia}/archivos/pdf")->assertNotFound();
+            $this->pedir('GET', '/guias')->assertOk()->assertJsonPath('meta.total', 0);
+            $this->pedir('GET', '/guias/archivos')->assertConflict();
+            $this->pedir('GET', '/guias/resumen')->assertJsonPath('data.cifras.aceptadas', 0)->assertJsonPath('data.clientes', []);
         }
         $this->assertSame(0, $this->en($otroTenant, fn () => DB::table('guia_remision')->count()));
         $this->como($this->persona('TALLER', 'Taller'));
         $this->pedir('GET', "/viajes/{$id}/guia")->assertForbidden();
         $this->emitir($id)->assertForbidden();
+        foreach (['', '/resumen', '/exportacion', '/archivos', "/{$guia}/archivos/pdf"] as $ruta) {
+            $this->pedir('GET', "/guias{$ruta}")->assertForbidden();
+        }
+        $this->pedir('POST', "/guias/{$guia}/reintento")->assertForbidden();
         $this->pedir('POST', "/guias/{$guia}/anulacion", ['motivo' => 'x'])->assertForbidden();
         // Contabilidad no programa, pero emite (doc 17).
         $this->como($this->persona('CONTABILIDAD', 'Contadora'))->pedir('GET', "/viajes/{$id}/guia")->assertOk();
@@ -300,6 +322,124 @@ final class GuiasTest extends CasoConBase
         $this->assertStringContainsString('todavía no está conectada', $this->pedir('GET', "/viajes/{$id}/guia")->assertOk()->json('data.impedimento'));
         $this->emitir($id)->assertConflict();
         $this->salir($id, ['guia_numero' => 'V001-5'])->assertOk();
+    }
+
+    #[Test]
+    public function la_lista_filtra_ordena_y_busca_y_las_cifras_cuadran(): void
+    {
+        $this->precios();
+        $aceptada = $this->orden();
+        $this->emitir($aceptada)->assertCreated();
+        $this->travel(1)->minutes();
+        $rechazada = $this->orden(['salida' => '2027-03-20T05:00', 'fin' => '2027-03-22T05:00']);
+        $this->emitir($rechazada, ['respuesta_de_prueba' => 'RECHAZA'])->assertCreated();
+        $sinGuia = $this->orden(['salida' => '2027-03-10T18:00', 'fin' => '2027-03-10T23:00']);
+
+        $this->pedir('GET', '/guias')->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.numero', 'PRUE-2')->assertJsonPath('data.0.rechazo', 'Código PRUEBA: Rechazo de prueba: así se verá el motivo que envíe SUNAT.')->assertJsonPath('data.1.unidad', 'V2J-841');
+        $this->pedir('GET', '/guias?estado=ACEPTADA')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.orden', 1);
+        $this->pedir('GET', '/guias?orden=documento&direccion=asc')->assertJsonPath('data.0.numero', 'PRUE-1');
+        foreach (['prue-2' => 1, 'minera' => 2, 'v2j-841' => 2, 'nada' => 0] as $texto => $total) {
+            $this->pedir('GET', "/guias?buscar={$texto}")->assertJsonPath('meta.total', $total);
+        }
+        $this->pedir('GET', '/guias?desde=2027-03-11')->assertJsonPath('meta.total', 0);
+        $this->pedir('GET', '/guias?desde=2027-03-10&hasta=2027-03-10')->assertJsonPath('meta.total', 2);
+        $this->pedir('GET', '/guias?estado=OTRO')->assertUnprocessable();
+        foreach (array_keys(ListaDeGuias::ORDENES) as $orden) {
+            $this->pedir('GET', "/guias?orden={$orden}")->assertOk();
+        }
+
+        $r = $this->pedir('GET', '/guias/resumen')->assertOk()->assertJsonPath('data.cifras', ['aceptadas' => 1, 'sin_emitir' => 1, 'en_espera' => 0, 'rechazadas' => 1])->assertJsonPath('data.por_atender.total', 2);
+        $this->assertSame([[$sinGuia, 'Sale hoy y no tiene guía'], [$rechazada, 'Su guía fue rechazada']], array_map(fn ($x) => [$x['viaje_id'], $x['motivo']], $r->json('data.por_atender.lista')));
+
+        // La lista de órdenes filtra igual que su columna.
+        foreach (['CON_GUIA' => $aceptada, 'RECHAZADA' => $rechazada, 'SIN_EMITIR' => $sinGuia] as $filtro => $id) {
+            $this->pedir('GET', "/viajes?guia={$filtro}")->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $id);
+        }
+        foreach (['PENDIENTE_ENVIO', 'SIN_GUIA'] as $filtro) {
+            $this->pedir('GET', "/viajes?guia={$filtro}")->assertJsonPath('meta.total', 0);
+        }
+        $this->pedir('GET', '/guias/exportacion?estado=ACEPTADA')->assertOk();
+    }
+
+    #[Test]
+    public function avisa_lo_que_espera_mucho_y_lo_que_va_en_camino_sin_guia_aceptada(): void
+    {
+        Queue::fake();
+        $this->precios();
+        $id = $this->orden(['salida' => '2027-03-12T05:00', 'fin' => '2027-03-13T05:00']);
+        $this->emitir($id, ['respuesta_de_prueba' => 'NO_RESPONDE'])->assertCreated();
+        $this->pedir('GET', '/guias/resumen')->assertJsonPath('data.cifras.en_espera', 1)->assertJsonPath('data.por_atender.total', 0);
+        $this->travel(11)->minutes();
+        $this->pedir('GET', '/guias/resumen')->assertJsonPath('data.por_atender.lista.0.motivo', 'Su guía sigue en espera de respuesta')->assertJsonPath('data.por_atender.lista.0.grave', false);
+        $this->salir($id, ['guia_excepcion' => 'Urgente'])->assertOk();
+        $this->pedir('GET', '/guias/resumen')->assertJsonPath('data.por_atender.lista.0.motivo', 'Va en camino y su guía sigue en espera de respuesta')->assertJsonPath('data.por_atender.lista.0.grave', true);
+        $guia = $this->en(null, fn () => Guia::first()->id);
+        $this->pedir('POST', "/guias/{$guia}/reintento")->assertOk()->assertJsonPath('data.estado', 'PENDIENTE_ENVIO')->assertJsonPath('data.intentos', 2);
+        $this->pedir('POST', "/guias/{$guia}/reintento")->assertOk()->assertJsonPath('data.estado', 'ACEPTADA')->assertJsonPath('data.numero', 'PRUE-1');
+        $this->pedir('POST', "/guias/{$guia}/reintento")->assertConflict();
+        // La alerta se va recién cuando la guía es aceptada.
+        $this->pedir('GET', '/guias/resumen')->assertJsonPath('data.por_atender.total', 0);
+        $this->assertContains('REINTENTO_GUIA', $this->auditoria());
+    }
+
+    #[Test]
+    public function solo_la_aceptada_se_descarga_y_sus_archivos_se_guardan_una_vez(): void
+    {
+        $this->precios();
+        $id = $this->orden(['descripcion_carga' => 'Cemento <b> & cal']);
+        $guia = $this->emitir($id)->assertCreated()->json('data.id');
+        $this->assertCount(3, Storage::disk()->allFiles("{$this->tenant}/guias/{$guia}"));
+        $pdf = $this->pedir('GET', "/guias/{$guia}/archivos/pdf")->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="PRUE-1.pdf"');
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        $xml = simplexml_load_string($this->pedir('GET', "/guias/{$guia}/archivos/xml")->assertOk()->getContent());
+        $this->assertSame('Cemento <b> & cal', (string) $xml->Carga);
+        $this->pedir('GET', "/guias/{$guia}/archivos/cdr")->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="R-PRUE-1.xml"');
+        $this->pedir('GET', "/guias/{$guia}/archivos/otro")->assertNotFound();
+        $zip = $this->pedir('GET', '/guias/archivos')->assertOk()->assertHeader('Content-Type', 'application/zip');
+        $z = new \ZipArchive;
+        $z->open($zip->baseResponse->getFile()->getPathname());
+        $this->assertSame(2, $z->numFiles);
+        $z->close();
+        $this->pedir('GET', '/guias/archivos?estado=RECHAZADA')->assertConflict()->assertJsonPath('error.codigo', 'SIN_GUIAS');
+        try {
+            $this->en(null, fn () => DB::transaction(fn () => DB::statement("UPDATE guia_remision SET ruta_xml = 'otra'")));
+            $this->fail('La base dejó cambiar un archivo ya guardado.');
+        } catch (QueryException $e) {
+            $this->assertSame('23514', $e->getCode());
+        }
+
+        $this->pedir('POST', "/guias/{$guia}/anulacion", ['motivo' => 'x'])->assertOk();
+        $this->pedir('GET', "/guias/{$guia}/archivos/pdf")->assertConflict()->assertJsonPath('error.codigo', 'GUIA_SIN_ACEPTAR');
+        $rechazada = $this->emitir($id, ['respuesta_de_prueba' => 'RECHAZA'])->assertCreated()->json('data.id');
+        $this->pedir('GET', "/guias/{$rechazada}/archivos/pdf")->assertConflict();
+    }
+
+    #[Test]
+    public function si_el_emisor_no_da_un_archivo_la_guia_sigue_aceptada_y_se_vuelve_a_pedir(): void
+    {
+        $this->precios();
+        $id = $this->orden();
+        $emisor = $this->queContesta(new Respuesta(EstadoDeGuia::Aceptada, 'x', 'T001', 1));
+        $this->app->bind(EmisorDeGuias::class, fn () => $emisor);
+        $guia = $this->emitir($id)->assertCreated()->assertJsonPath('data.estado', 'ACEPTADA')->json('data.id');
+        $this->pedir('GET', "/guias/{$guia}/archivos/xml")->assertOk();
+        $this->assertSame(['emitir', 'archivos'], $emisor->llamadas);
+        $this->pedir('GET', "/guias/{$guia}/archivos/pdf")->assertStatus(503)->assertJsonPath('error.codigo', 'ARCHIVO_NO_DISPONIBLE');
+        $this->assertSame(['emitir', 'archivos', 'archivos'], $emisor->llamadas);
+    }
+
+    #[Test]
+    public function una_guia_de_prueba_en_espera_nunca_se_envia_al_emisor_de_verdad(): void
+    {
+        Queue::fake();
+        $this->precios();
+        $id = $this->orden();
+        $guia = $this->emitir($id, ['respuesta_de_prueba' => 'NO_RESPONDE'])->assertCreated()->json('data.id');
+        $emisor = $this->queContesta(new Respuesta(EstadoDeGuia::Aceptada, 'x', 'T001', 1));
+        $this->app->bind(EmisorDeGuias::class, fn () => $emisor);
+        $this->assertFalse($this->en(null, fn () => $this->app->make(EmisionDeGuias::class)->intentar($guia)));
+        $this->pedir('POST', "/guias/{$guia}/reintento")->assertConflict()->assertJsonPath('error.codigo', 'OTRO_EMISOR');
+        $this->assertSame([], $emisor->llamadas);
     }
 
     /** Un emisor de verdad que contesta, en orden, lo que se le indica. */
@@ -327,6 +467,13 @@ final class GuiasTest extends CasoConBase
                 $this->llamadas[] = 'emitir';
 
                 return array_shift($this->respuestas);
+            }
+
+            public function archivos(Guia $guia): array
+            {
+                $this->llamadas[] = 'archivos';
+
+                return ['pdf' => null, 'xml' => '<firmado/>', 'cdr' => null];
             }
 
             public function consultar(Guia $guia): Respuesta

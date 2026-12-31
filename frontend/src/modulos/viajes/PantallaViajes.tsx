@@ -12,7 +12,7 @@ import { aLocal, diaDe, ESTADOS, kilos, RUTA, type Viaje } from "./tipos";
 
 type Resumen = { clientes: { id: string; razon_social: string }[]; unidades: { id: string; placa: string }[] };
 
-const SIN_FILTROS = { cliente: "", unidad: "", estado: "", modalidad: "", desde: "", hasta: "" };
+const SIN_FILTROS = { cliente: "", unidad: "", estado: "", modalidad: "", guia: "", desde: "", hasta: "" };
 const falta = <span className="text-gris">Sin asignar</span>;
 
 const COLUMNAS: Columna<Viaje>[] = [
@@ -60,7 +60,7 @@ function Contenido() {
         exportacion="/viajes/exportacion"
         vacio={lista.hayFiltros ? "Ninguna orden coincide con lo que busca. Pruebe con otro nombre o limpie los filtros." : puede("PROGRAMAR_VIAJES") ? "Todavía no hay órdenes de viaje. Programe la primera con un cliente y una ruta." : "Todavía no hay órdenes de viaje."}
         acciones={puede("PROGRAMAR_VIAJES") && <EnlaceBoton tamano="chico" href={`${RUTA}/nueva`}>Nueva orden</EnlaceBoton>}
-        nota="Cada orden lleva un número único que amarra guía, gastos, factura y liquidación. El flete no incluye IGV. La emisión de guías todavía no está disponible."
+        nota="Cada orden lleva un número único que amarra guía, gastos, factura y liquidación. El flete no incluye IGV."
         filtros={<>
           <Selector etiqueta="Cliente" etiquetaOculta className="max-sm:w-full sm:max-w-64" value={lista.filtros.cliente} onChange={(e) => lista.filtrar({ cliente: e.target.value })}>
             <option value="">Todos los clientes</option>
@@ -79,8 +79,13 @@ function Contenido() {
             <option value="PROPIO">Flota propia</option>
             <option value="TERCERIZADO">De terceros</option>
           </Selector>
-          <Selector etiqueta="Guía" etiquetaOculta disabled className="max-sm:w-full" value="" onChange={() => {}}>
-            <option value="">Guía: próximamente</option>
+          <Selector etiqueta="Guía" etiquetaOculta className="max-sm:w-full" value={lista.filtros.guia} onChange={(e) => lista.filtrar({ guia: e.target.value })}>
+            <option value="">Con y sin guía</option>
+            <option value="CON_GUIA">Con guía</option>
+            <option value="SIN_EMITIR">Guía sin emitir</option>
+            <option value="PENDIENTE_ENVIO">Guía en espera</option>
+            <option value="RECHAZADA">Guía rechazada</option>
+            <option value="SIN_GUIA">Salió sin guía</option>
           </Selector>
           {/* Si las fechas se cruzan, la otra se ajusta en vez de dar error. */}
           <Campo compacto etiqueta="Sale desde" type="date" className="max-sm:w-full" value={desde} onChange={(e) => lista.filtrar({ desde: e.target.value, hasta: hasta && e.target.value > hasta ? e.target.value : hasta })} />

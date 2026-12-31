@@ -21,4 +21,13 @@ interface EmisorDeGuias
 
     /** @throws EmisorNoResponde */
     public function consultar(Guia $guia): Respuesta;
+
+    /**
+     * De una guía aceptada. Null en el que todavía no tenga.
+     *
+     * @return array{pdf: ?string, xml: ?string, cdr: ?string}
+     *
+     * @throws EmisorNoResponde
+     */
+    public function archivos(Guia $guia): array;
 }

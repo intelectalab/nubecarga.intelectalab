@@ -23,6 +23,7 @@ const GRUPOS: Grupo[] = [
     { ruta: "/panel/unidades", nombre: "Unidades y remolques", permiso: "VER_UNIDADES" },
   ] },
   { nombre: "Cumplimiento", icono: ShieldCheck, entradas: [
+    { ruta: "/panel/guias", nombre: "Guías de remisión", permiso: "EMITIR_GRE" },
     { ruta: "/panel/vencimientos", nombre: "Matriz de vencimientos", permiso: ["VER_UNIDADES", "GESTIONAR_CONDUCTORES"] },
   ] },
   { nombre: "Dinero", icono: CircleDollarSign, entradas: [

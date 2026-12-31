@@ -11,6 +11,7 @@ import { fechaCompleta } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
 import { useVentana, Ventana } from "../viajes/seguimiento/Ventana";
 import { kilos, RUTA } from "../viajes/tipos";
+import { ARCHIVOS, descargarArchivo, reintentar } from "./acciones";
 import { ESTADOS_DE_GUIA, type Contenido as Datos, type Guia, type GuiaDeLaOrden } from "./tipos";
 
 /** Cada cuánto se mira si ya hay respuesta, mientras la guía está en espera. */
@@ -30,6 +31,7 @@ function Contenido({ id }: { id: string }) {
   const [alEmitir, setAlEmitir] = useState<ErrorDeApi>();
   const [emitiendo, setEmitiendo] = useState(false);
   const [anulando, setAnulando] = useState(false);
+  const [ocupado, setOcupado] = useState<string>();
   const [respuesta, setRespuesta] = useState("ACEPTA");
   // La misma clave si se repite el envío: así una conexión cortada no emite dos veces.
   const [clave, setClave] = useState(() => crypto.randomUUID());
@@ -65,6 +67,18 @@ function Contenido({ id }: { id: string }) {
     setEmitiendo(false);
   }
 
+  async function hacer(cual: string, accion: () => Promise<void>) {
+    setOcupado(cual);
+    setAlEmitir(undefined);
+    try {
+      await accion();
+    } catch (causa) {
+      setAlEmitir(comoErrorDeApi(causa));
+    }
+    setOcupado(undefined);
+    setVuelta((n) => n + 1);
+  }
+
   const ultima = vigente ?? (g?.guias[0]?.estado === "RECHAZADA" ? g.guias[0] : undefined);
   const lista = Boolean(g?.huella) && !g?.impedimento;
   return (
@@ -87,7 +101,13 @@ function Contenido({ id }: { id: string }) {
               {ultima && <Etiqueta tono={ESTADOS_DE_GUIA[ultima.estado].tono}>{ESTADOS_DE_GUIA[ultima.estado].nombre}</Etiqueta>}
               {g.contenido && <Etiqueta tono="info">Sale {fechaCompleta(g.contenido.inicio)}</Etiqueta>}
             </>}
-            acciones={g.se_anula && puede("ANULAR_GRE") && <Boton tono="linea" tamano="chico" onClick={() => setAnulando(true)}>Anular guía</Boton>}
+            acciones={vigente && <>
+              {g.se_anula && puede("ANULAR_GRE") && <Boton tono="linea" tamano="chico" onClick={() => setAnulando(true)}>Anular guía</Boton>}
+              {enEspera && <Boton tamano="chico" disabled={Boolean(ocupado)} cargando={ocupado === "reintento" && "Enviando…"} onClick={() => hacer("reintento", () => reintentar(vigente.id))}>Reintentar ahora</Boton>}
+              {ARCHIVOS.map(([archivo, nombre]) => (
+                <Boton key={archivo} tono="linea" tamano="chico" disabled={enEspera || Boolean(ocupado)} title={enEspera ? "Solo se descarga e imprime una guía aceptada." : undefined} cargando={ocupado === archivo && "Descargando…"} onClick={() => hacer(archivo, () => descargarArchivo(vigente.id, archivo))}>{nombre}</Boton>
+              ))}
+            </>}
           />
           {(g.de_prueba || ultima?.prueba) && <Aviso tono="alerta" titulo="PRUEBA, sin validez">Nada de lo que se emite aquí llega a SUNAT ni ampara un traslado. Es para ver cómo funciona hasta conectar el servicio de emisión.</Aviso>}
           <div aria-live="polite" className="grid gap-5 empty:hidden">
@@ -109,7 +129,7 @@ function Contenido({ id }: { id: string }) {
                 <Selector etiqueta="Qué debe contestar la prueba" className="max-w-md" value={respuesta} disabled={emitiendo} onChange={(e) => setRespuesta(e.target.value)}>
                   <option value="ACEPTA">SUNAT acepta la guía</option>
                   <option value="RECHAZA">SUNAT rechaza la guía</option>
-                  <option value="NO_RESPONDE">El servicio no responde</option>
+                  <option value="NO_RESPONDE">El servicio no responde al principio</option>
                 </Selector>
               )}
               <p className="text-sm text-gris">Después de emitirla, la orden no se puede cambiar mientras la guía esté en espera o aceptada.</p>
@@ -140,7 +160,7 @@ function Resultado({ g }: { g: Guia }) {
   return (
     <Aviso tono="alerta" titulo="El servicio todavía no responde: la guía quedó en espera">
       <p>No hace falta emitirla otra vez. NubeCarga lo vuelve a intentar solo y esta página se actualiza cuando haya respuesta.</p>
-      <p>En espera no ampara el traslado. {g.intentos === 1 ? "Lleva 1 intento" : `Lleva ${g.intentos} intentos`}{g.ultimo_intento && `; el último, ${fechaCompleta(g.ultimo_intento)}`}</p>
+      <p>En espera no ampara el traslado y no se puede imprimir. {g.intentos === 1 ? "Lleva 1 intento" : `Lleva ${g.intentos} intentos`}{g.ultimo_intento && `; el último, ${fechaCompleta(g.ultimo_intento)}`}</p>
     </Aviso>
   );
 }

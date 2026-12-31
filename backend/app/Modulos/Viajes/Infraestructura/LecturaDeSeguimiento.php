@@ -129,7 +129,7 @@ final class LecturaDeSeguimiento
     {
         return Evento::with('usuario')->where(fn ($c) => $c->where(fn ($c) => $c->where('entidad', 'viaje')->where('entidad_id', $v->id))
             ->orWhere(fn ($c) => $c->where('entidad', 'guia_remision')->whereIn('entidad_id', Guia::where('viaje_id', $v->id)->select('id'))))
-            ->whereNotIn('accion', ['ABRIO_EVIDENCIA', 'GUIA_SIN_RESPUESTA'])->orderByDesc('fecha_hora')->orderByDesc('id')->limit(100)->get()
+            ->whereNotIn('accion', ['ABRIO_EVIDENCIA', 'GUIA_SIN_RESPUESTA', 'DESCARGO_GUIA'])->orderByDesc('fecha_hora')->orderByDesc('id')->limit(100)->get()
             ->map(function (Evento $e) use ($veCosto): array {
                 // En la ficha ya se sabe de qué orden se habla.
                 foreach (['valores_antes', 'valores_despues'] as $lado) {

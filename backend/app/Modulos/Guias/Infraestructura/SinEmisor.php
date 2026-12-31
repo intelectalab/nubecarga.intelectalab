@@ -29,4 +29,9 @@ final class SinEmisor implements EmisorDeGuias
     {
         return $this->emitir($guia);
     }
+
+    public function archivos(Guia $guia): array
+    {
+        throw new EmisorNoResponde('No hay emisor de guías conectado.');
+    }
 }

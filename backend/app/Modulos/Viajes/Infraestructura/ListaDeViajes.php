@@ -17,7 +17,7 @@ final class ListaDeViajes
         'carga' => 'viaje.peso_canonico_kg', 'flete' => 'viaje.subtotal_centimos', 'salida' => 'viaje.fecha_programada', 'estado' => 'viaje.estado', 'reciente' => 'viaje.created_at',
     ];
 
-    /** @param array{buscar?: ?string, cliente?: ?string, unidad?: ?string, estado?: ?string, modalidad?: ?string, desde?: ?string, hasta?: ?string, orden?: ?string, direccion?: ?string} $filtros */
+    /** @param array{buscar?: ?string, cliente?: ?string, unidad?: ?string, estado?: ?string, modalidad?: ?string, guia?: ?string, desde?: ?string, hasta?: ?string, orden?: ?string, direccion?: ?string} $filtros */
     public function consulta(Usuario $actor, array $filtros): Builder
     {
         $consulta = $this->todos($actor)
@@ -25,6 +25,7 @@ final class ListaDeViajes
             ->when($filtros['unidad'] ?? null, fn (Builder $c, string $id) => $c->where('viaje.vehiculo_id', $id))
             ->when($filtros['estado'] ?? null, fn (Builder $c, string $estado) => $c->where('viaje.estado', $estado))
             ->when($filtros['modalidad'] ?? null, fn (Builder $c, string $modalidad) => $c->where('viaje.modalidad_servicio', $modalidad))
+            ->when($filtros['guia'] ?? null, fn (Builder $c, string $guia) => self::conGuia($c, $guia))
             ->when($filtros['desde'] ?? null, fn (Builder $c, string $dia) => $c->where('viaje.fecha_programada', '>=', CarbonImmutable::parse($dia, 'America/Lima')->utc()))
             ->when($filtros['hasta'] ?? null, fn (Builder $c, string $dia) => $c->where('viaje.fecha_programada', '<', CarbonImmutable::parse($dia, 'America/Lima')->addDay()->utc()));
         $conGuion = fn (string $placa) => "left({$placa}, 3) || '-' || substr({$placa}, 4)";
@@ -35,6 +36,25 @@ final class ListaDeViajes
         Lista::ordenar($consulta, self::ORDENES[$filtros['orden'] ?? 'reciente'], $filtros['direccion'] ?? 'desc', 'viaje.id');
 
         return $consulta;
+    }
+
+    /** Lo mismo que dice la columna «Guía» de la lista. */
+    private static function conGuia(Builder $c, string $guia): void
+    {
+        $con = fn () => Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA');
+        $aceptada = $con()->where('estado', 'ACEPTADA');
+        $c->whereNotNull('viaje.numero')->where('viaje.estado', '<>', 'ANULADO');
+        if ($guia === 'CON_GUIA') {
+            $c->where(fn (Builder $c) => $c->whereNotNull('viaje.guia_numero')->orWhereIn('viaje.id', $aceptada));
+
+            return;
+        }
+        $c->whereNull('viaje.guia_numero')->whereNotIn('viaje.id', $aceptada);
+        match ($guia) {
+            'SIN_GUIA' => $c->whereNotNull('viaje.guia_excepcion'),
+            'SIN_EMITIR' => $c->whereNull('viaje.guia_excepcion')->whereNotIn('viaje.id', $con()->where('estado', '<>', 'ANULADA')),
+            default => $c->whereNull('viaje.guia_excepcion')->where(self::suGuia('estado'), '=', $guia),
+        };
     }
 
     /** La última guía del transportista que no se anuló. */
