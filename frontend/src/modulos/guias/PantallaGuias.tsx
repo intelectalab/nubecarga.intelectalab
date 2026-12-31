@@ -8,7 +8,7 @@ import { comoErrorDeApi, descargar, pedir, type ErrorDeApi } from "@/lib/api";
 import { fechaCompleta } from "@/lib/fechas";
 import { useLista } from "@/lib/useLista";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
-import { RUTA } from "../viajes/tipos";
+import { CARGA_PROPIA, RUTA } from "../viajes/tipos";
 import { descargarArchivo, reintentar } from "./acciones";
 import { ESTADOS_DE_GUIA, type EstadoDeGuia } from "./tipos";
 
@@ -19,12 +19,12 @@ type Fila = {
 };
 type PorAtender = { id: string; viaje_id: string; orden: number; cliente: string; ruta: string; salida: string; es_de_tercero: boolean; /** Ya va en camino, o ya debía salir. */ grave: boolean; motivo: string };
 type Resumen = {
-  de_prueba: boolean; cifras: { aceptadas: number; sin_emitir: number; en_espera: number; rechazadas: number };
+  de_prueba: boolean; hay_carga_propia: boolean; cifras: { aceptadas: number; sin_emitir: number; en_espera: number; rechazadas: number };
   por_atender: { total: number; lista: PorAtender[] };
   clientes: { id: string; razon_social: string }[]; unidades: { id: string; placa: string }[];
 };
 
-const SIN_FILTROS = { cliente: "", unidad: "", estado: "", desde: "", hasta: "" };
+const SIN_FILTROS = { tipo: "", cliente: "", unidad: "", estado: "", desde: "", hasta: "" };
 /** Cuántos avisos se ven sin abrir el resto. */
 const A_LA_VISTA = 5;
 
@@ -91,7 +91,7 @@ function Contenido() {
     <div className="grid grid-cols-1 gap-5">
       {r?.de_prueba && <Aviso tono="alerta" titulo="PRUEBA, sin validez">Las guías que se emiten aquí no llegan a SUNAT ni amparan un traslado. Es para ver cómo funciona hasta conectar el servicio de emisión.</Aviso>}
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Indicador titulo="Aceptadas este mes" valor={c?.aceptadas ?? "…"} detalle="del transportista" tono="ok" />
+        <Indicador titulo="Aceptadas este mes" valor={c?.aceptadas ?? "…"} detalle="del transportista y del remitente" tono="ok" />
         <Indicador titulo="Sin emitir" valor={c?.sin_emitir ?? "…"} detalle={c?.sin_emitir === 1 ? "viaje que sale hoy o ya debía salir" : "viajes que salen hoy o ya debían salir"} tono={c?.sin_emitir ? "critico" : "ok"} />
         <Indicador titulo="En espera" valor={c?.en_espera ?? "…"} detalle="reintentando el envío" tono={c?.en_espera ? "alerta" : "ok"} />
         <Indicador titulo="Rechazadas" valor={c?.rechazadas ?? "…"} detalle="últimos 30 días" tono={c?.rechazadas ? "critico" : "ok"} />
@@ -110,8 +110,15 @@ function Contenido() {
         acciones={<Boton tono="linea" tamano="chico" disabled={!lista.meta?.total || Boolean(ocupada)} cargando={ocupada === "varias" && "Preparando…"} onClick={() => hacer("varias", () => descargar(`/guias/archivos?${lista.consulta}`))}>Descargar XML y CDR</Boton>}
         nota="Si SUNAT no responde, la guía queda en espera y NubeCarga reintenta. La alerta sigue a la vista hasta que la guía sea aceptada. Solo se descargan las aceptadas. Las guías por evento se emiten en SUNAT y aquí se anota su número."
         filtros={<>
+          <Selector etiqueta="Tipo" etiquetaOculta className="max-sm:w-full" value={lista.filtros.tipo} onChange={(e) => lista.filtrar({ tipo: e.target.value })}>
+            <option value="">Todos los tipos</option>
+            <option value="TRANSPORTISTA">Del transportista</option>
+            <option value="REMITENTE">Del remitente</option>
+            <option value="POR_EVENTO">Por evento</option>
+          </Selector>
           <Selector etiqueta="Cliente" etiquetaOculta className="max-sm:w-full sm:max-w-64" value={lista.filtros.cliente} onChange={(e) => lista.filtrar({ cliente: e.target.value })}>
             <option value="">Todos los clientes</option>
+            {r?.hay_carga_propia && <option value={CARGA_PROPIA}>Carga propia</option>}
             {r?.clientes.map((x) => <option key={x.id} value={x.id}>{x.razon_social}</option>)}
           </Selector>
           <Selector etiqueta="Unidad" etiquetaOculta className="max-sm:w-full" value={lista.filtros.unidad} onChange={(e) => lista.filtrar({ unidad: e.target.value })}>

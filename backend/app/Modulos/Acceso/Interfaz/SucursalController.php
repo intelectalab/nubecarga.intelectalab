@@ -55,8 +55,8 @@ final class SucursalController
 
         return LibroExcel::descargar('sucursales-'.now('America/Lima')->format('Y-m-d').'.xlsx', 'Sucursales',
             $actor->tenant->nombre().', '.now('America/Lima')->format('d/m/Y H:i').'.',
-            ['Sucursal' => 28, 'Dirección' => 50, 'Personas asignadas' => 20],
-            $filas->map(fn (Sucursal $s) => [$s->nombre, $s->direccion, $s->usuarios_count]));
+            ['Sucursal' => 28, 'Dirección' => 50, 'Código de SUNAT' => 18, 'Personas asignadas' => 20],
+            $filas->map(fn (Sucursal $s) => [$s->nombre, $s->direccion, $s->codigo_sunat, $s->usuarios_count]));
     }
 
     private function consulta(Usuario $actor, array $filtros): Builder
@@ -74,14 +74,15 @@ final class SucursalController
 
     private function fila(Sucursal $s): array
     {
-        return ['id' => $s->id, 'nombre' => $s->nombre, 'direccion' => $s->direccion, 'personas' => $s->usuarios_count];
+        return ['id' => $s->id, 'nombre' => $s->nombre, 'direccion' => $s->direccion, 'codigo_sunat' => $s->codigo_sunat, 'personas' => $s->usuarios_count];
     }
 
-    /** @return array{nombre: string, direccion: ?string} */
+    /** @return array{nombre: string, direccion: ?string, codigo: ?string} */
     private function recibir(Request $request): array
     {
-        $datos = $request->validate(['nombre' => ['required', 'string', 'max:120'], 'direccion' => ['nullable', 'string', 'max:250']]);
+        $datos = $request->validate(['nombre' => ['required', 'string', 'max:120'], 'direccion' => ['nullable', 'string', 'max:250'], 'codigo_sunat' => ['nullable', 'string', 'regex:/^\d{4}$/D']],
+            ['codigo_sunat.*' => 'Escriba los 4 números del código, como figuran en su ficha RUC.']);
 
-        return ['nombre' => trim($datos['nombre']), 'direccion' => trim($datos['direccion'] ?? '') ?: null];
+        return ['nombre' => trim($datos['nombre']), 'direccion' => trim($datos['direccion'] ?? '') ?: null, 'codigo' => $datos['codigo_sunat'] ?? null];
     }
 }

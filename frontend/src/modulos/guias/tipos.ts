@@ -13,14 +13,18 @@ export const ESTADOS_DE_GUIA: Record<EstadoDeGuia, { nombre: string; tono: "neut
 export type GuiaEmitida = { numero: string | null; estado: EstadoDeGuia; prueba: boolean; /** En espera o aceptada. */ vigente: boolean };
 
 type Parte = { tipo_documento: string; numero_documento: string; nombre: string };
-type Lugar = { direccion: string | null; ubigeo: string; distrito: string };
+type Lugar = { direccion: string | null; ubigeo: string; distrito: string; /** Entre locales de la empresa. */ local?: string | null; codigo?: string | null };
 /** Lo que sustenta la carga. El tipo es el código del catálogo de SUNAT. */
 export type Documento = { tipo: string; nombre: string; numero: string };
 export type Sustento = { documentos: Documento[]; remitente_sin_guia: boolean };
 type Unidad = { placa: string; habilitacion?: string | null; carreta: string | null; habilitacion_carreta?: string | null };
 export type Contenido = {
   orden: number;
-  transportista: { ruc: string; nombre: string; registro_mtc?: string | null };
+  /** Null: la empresa lleva su propia carga y emite como remitente. */
+  transportista: { ruc: string; nombre: string; registro_mtc?: string | null } | null;
+  motivo?: { codigo: string; nombre: string; detalle: string | null } | null;
+  /** A quién se le compró. */
+  proveedor?: Parte | null;
   /** Quién paga el flete, si no es el remitente. */
   pagador?: Parte | null;
   documentos?: Documento[]; remitente_sin_guia?: boolean;
@@ -50,10 +54,11 @@ export type Evento = {
 };
 
 /** Quién recibe la carga y dónde, como está en la orden. */
-export type Destino = { destinatario: "CLIENTE" | "OTRO" | null; destinatario_tipo_documento: string | null; destinatario_numero_documento: string | null; destinatario_nombre: string | null; destino_ubigeo: string; destino_direccion: string | null };
+export type Destino = { destinatario: "CLIENTE" | "EMPRESA" | "OTRO" | null; destinatario_tipo_documento: string | null; destinatario_numero_documento: string | null; destinatario_nombre: string | null; destino_ubigeo: string; destino_direccion: string | null; motivo_traslado: string | null };
 
 export type GuiaDeLaOrden = {
   orden: number | null;
+  tipo: "REMITENTE" | "TRANSPORTISTA";
   /** Por qué no se puede emitir ahora, o null. */
   impedimento: string | null;
   /** Lo que se emita no tiene validez. */

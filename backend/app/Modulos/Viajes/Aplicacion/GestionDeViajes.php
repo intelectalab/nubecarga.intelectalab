@@ -6,8 +6,10 @@ use App\Compartido\Auditoria\Auditoria;
 use App\Compartido\Dinero;
 use App\Compartido\Http\ErrorDeNegocio;
 use App\Compartido\Tenencia\ContextoTenant;
+use App\Modulos\Acceso\Infraestructura\Modelos\Sucursal;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
 use App\Modulos\Guias\Aplicacion\EmisionDeGuias;
+use App\Modulos\Guias\Dominio\DocumentoRelacionado;
 use App\Modulos\Maestros\Dominio\Placa;
 use App\Modulos\Maestros\Infraestructura\Modelos\Cliente;
 use App\Modulos\Maestros\Infraestructura\Modelos\Conductor;
@@ -51,6 +53,10 @@ final class GestionDeViajes
      */
     public static function conSolicitud(array $datos, ?SolicitudDeFlete $s): array
     {
+        if ($s !== null && $datos['carga_propia']) {
+            throw new ErrorDeNegocio('TIENE_SOLICITUD', 'Esta orden sale de la solicitud de un cliente: no puede ser carga propia. Haga una orden nueva.', 422, 'carga_propia');
+        }
+
         return $s === null ? $datos : $s->only(['cliente_id', 'ruta_id', 'tipo_carga']) + $datos;
     }
 
@@ -123,8 +129,13 @@ final class GestionDeViajes
         } else {
             $this->exigirQueExistan($datos);
         }
+        $this->exigirLocales($v, $datos);
 
         $v->fill($datos);
+        if ($v->carga_propia && $v->documentos_relacionados) {
+            // La guía del remitente ahora es la que emite la empresa: la anotada era del cliente.
+            $v->forceFill(['remitente_sin_guia' => false, 'documentos_relacionados' => array_values(array_filter($v->documentos_relacionados, fn (array $d) => $d['tipo'] !== DocumentoRelacionado::GuiaRemitente->value))]);
+        }
         $v->forceFill([
             'solicitud_id' => $solicitud?->id, 'km' => $ruta->km_reales, 'tramo_anexo_ii_id' => $ruta->tramo_anexo_ii_id,
             'configuracion' => $r['configuracion'], 'carga_util_kg' => $r['combinacion']?->cargaUtilKg, 'carga_util_nominal_kg' => $r['carga_norma'],
@@ -172,7 +183,7 @@ final class GestionDeViajes
 
     private function exigirCompleto(array $datos, array $r, ?int $subtotalVisto): void
     {
-        foreach (self::OBLIGATORIOS + self::POR_MODALIDAD[$datos['modalidad_servicio']] as $campo => $mensaje) {
+        foreach (self::OBLIGATORIOS + self::POR_MODALIDAD[$datos['modalidad_servicio']] + ($datos['carga_propia'] ? ['motivo_traslado' => 'Elija por qué se traslada la carga.'] : []) as $campo => $mensaje) {
             if ($datos[$campo] === null) {
                 throw new ErrorDeNegocio('FALTA_UN_DATO', $mensaje, 422, $campo);
             }
@@ -195,6 +206,16 @@ final class GestionDeViajes
         foreach (['vehiculo_id' => [Vehiculo::class, 'La unidad'], 'remolque_id' => [Remolque::class, 'La carreta'], 'conductor_id' => [Conductor::class, 'El conductor'], 'tercero_id' => [TerceroTransportista::class, 'El transportista']] as $campo => [$modelo, $que]) {
             if ($datos[$campo] !== null && ! $modelo::withTrashed()->whereKey($datos[$campo])->exists()) {
                 throw new ErrorDeNegocio('NO_EXISTE', "{$que} que eligió no existe. Elija otra opción de la lista.", 422, $campo);
+            }
+        }
+    }
+
+    /** Los de la misma empresa. Lo que ya estaba guardado puede haberse quitado después. */
+    private function exigirLocales(Viaje $v, array $datos): void
+    {
+        foreach (['origen_sucursal_id', 'destino_sucursal_id'] as $campo) {
+            if ($datos[$campo] !== null && $datos[$campo] !== $v->{$campo} && ! Sucursal::whereKey($datos[$campo])->exists()) {
+                throw new ErrorDeNegocio('NO_EXISTE', 'Ese local ya no existe. Elija otro de la lista.', 422, $campo);
             }
         }
     }
@@ -222,14 +243,18 @@ final class GestionDeViajes
             $v->vehiculo_id ? Vehiculo::withTrashed()->whereKey($v->vehiculo_id)->value('placa') : null,
             $v->remolque_id ? Remolque::withTrashed()->whereKey($v->remolque_id)->value('placa') : null,
         ]);
+        $local = fn (?string $id) => $id === null ? null : Sucursal::withTrashed()->whereKey($id)->value('nombre');
 
         return [
-            'nombre' => $v->nombre(), 'cliente' => Cliente::withTrashed()->whereKey($v->cliente_id)->value('razon_social'), 'ruta' => Ruta::withTrashed()->whereKey($v->ruta_id)->value('nombre'),
+            'nombre' => $v->nombre(), 'cliente' => $v->carga_propia ? 'Carga propia' : Cliente::withTrashed()->whereKey($v->cliente_id)->value('razon_social'), 'ruta' => Ruta::withTrashed()->whereKey($v->ruta_id)->value('nombre'),
             ...($v->esDeTercero()
                 ? ['tercero' => $v->tercero_id ? TerceroTransportista::withTrashed()->whereKey($v->tercero_id)->value('razon_social') : null, 'unidad' => $v->configuracion, 'costo_tercero' => $v->costo_tercero_centimos]
                 : ['unidad' => $placas === [] ? null : implode(' + ', array_map(Placa::mostrar(...), $placas)), 'conductor' => $v->conductor_id ? Conductor::withTrashed()->find($v->conductor_id)?->nombreCompleto() : null]),
             'salida' => $v->fecha_programada ? Disponibilidad::hora($v->fecha_programada) : null, 'fin' => $v->fecha_fin_estimada ? Disponibilidad::hora($v->fecha_fin_estimada) : null,
-            'tipo_carga' => $v->tipo_carga, 'peso' => $v->peso_canonico_kg, 'origen' => $v->origen_direccion, 'destino' => $v->destino_direccion, 'flete' => $v->subtotal_centimos,
+            'tipo_carga' => $v->tipo_carga, 'peso' => $v->peso_canonico_kg, 'origen' => $v->origen_direccion, 'destino' => $v->destino_direccion,
+            ...($v->carga_propia
+                ? ['motivo_traslado' => $v->motivo(), 'proveedor' => $v->proveedor_nombre === null ? null : "{$v->proveedor_nombre} ({$v->proveedor_tipo_documento} {$v->proveedor_numero_documento})", 'local_origen' => $local($v->origen_sucursal_id), 'local_destino' => $local($v->destino_sucursal_id)]
+                : ['flete' => $v->subtotal_centimos]),
             'remitente' => $v->parte('remitente'), 'destinatario' => $v->parte('destinatario'), 'bultos' => $v->bultos,
         ];
     }

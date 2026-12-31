@@ -8,6 +8,7 @@ use App\Modulos\Guias\Aplicacion\EmisionDeGuias;
 use App\Modulos\Guias\Aplicacion\EmisorDeGuias;
 use App\Modulos\Guias\Aplicacion\EventosDeGuia;
 use App\Modulos\Guias\Dominio\EstadoDeGuia;
+use App\Modulos\Guias\Dominio\MotivoDeTraslado;
 use App\Modulos\Guias\Dominio\RespuestaDePrueba;
 use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Tarifario\Infraestructura\Modelos\DatosDocumento;
@@ -34,11 +35,11 @@ final class GuiaController
         $armada = $vigente === null && ! $v->esDeTercero() && ($v->estado === EstadoDeViaje::Programado || EmisionDeGuias::emiteOtraEnCamino($v)) ? $armado->de($v) : null;
 
         return $this->datos([
-            'orden' => $v->numero, 'impedimento' => $impide, 'de_prueba' => $this->emisor->esDePrueba(),
+            'orden' => $v->numero, 'tipo' => $v->tipoDeGuia(), 'impedimento' => $impide, 'de_prueba' => $this->emisor->esDePrueba(),
             'contenido' => $vigente?->contenido ?? $armada['contenido'] ?? $guias->first()?->contenido,
             'faltan' => $armada['faltan'] ?? [], 'avisos' => $armada['avisos'] ?? [], 'huella' => $armada['huella'] ?? null,
             'baja' => $vigente === null ? null : $this->emision->baja($v, $vigente),
-            'destino' => $v->only(['destinatario', 'destinatario_tipo_documento', 'destinatario_numero_documento', 'destinatario_nombre', 'destino_ubigeo', 'destino_direccion']),
+            'destino' => $v->only(['destinatario', 'destinatario_tipo_documento', 'destinatario_numero_documento', 'destinatario_nombre', 'destino_ubigeo', 'destino_direccion', 'motivo_traslado']),
             'registro_mtc' => DatosDocumento::value('registro_mtc'),
             'guias' => $guias->values()->map($this->guia(...))->all(), 'eventos' => $eventos->values()->map($this->evento(...))->all(),
             'admite_eventos' => $v->estado->vaEnCamino() && ! $v->esDeTercero() && EventosDeGuia::guiaDe($v) !== null,
@@ -63,10 +64,15 @@ final class GuiaController
         $d = $request->validate([
             'motivo' => ['required', 'string', 'max:300'], 'fecha' => ['nullable', 'date_format:Y-m-d\TH:i'], ...$partes,
             'destino_ubigeo' => ['nullable', 'required_with:destinatario', 'string', 'size:6', Rule::exists('ubigeo', 'codigo')->whereNull('vigente_hasta')], 'destino_direccion' => ['nullable', 'required_with:destinatario', 'string', 'max:250'],
-        ], ['motivo.required' => 'Escriba por qué se anula.', 'fecha.*' => 'Elija el día y la hora de la baja.', 'destino_ubigeo.*' => 'Elija el distrito donde se entrega.', 'destino_direccion.required_with' => 'Escriba la dirección donde se entrega.'],
-            ['motivo' => 'el motivo', 'destino_direccion' => 'la dirección'] + PartesRecibidas::NOMBRES);
+            // Con carga de la empresa, al cambiar quién recibe cambia también por qué se traslada.
+            'motivo_traslado' => ['nullable', Rule::in([MotivoDeTraslado::Venta->value, MotivoDeTraslado::Otros->value])], 'motivo_detalle' => ['nullable', 'required_if:motivo_traslado,'.MotivoDeTraslado::Otros->value, 'string', 'max:100'],
+        ], ['motivo_traslado.*' => 'Elija por qué se traslada ahora la carga.', 'motivo_detalle.required_if' => 'Escriba cuál es el motivo del traslado.', 'motivo.required' => 'Escriba por qué se anula.', 'fecha.*' => 'Elija el día y la hora de la baja.', 'destino_ubigeo.*' => 'Elija el distrito donde se entrega.', 'destino_direccion.required_with' => 'Escriba la dirección donde se entrega.'],
+            ['motivo' => 'el motivo', 'motivo_detalle' => 'el motivo del traslado', 'destino_direccion' => 'la dirección'] + PartesRecibidas::NOMBRES);
+        $esPropia = Viaje::query()->visiblePara($request->user())->findOrFail(Guia::where('tipo', '<>', 'POR_EVENTO')->findOrFail($id)->viaje_id)->carga_propia;
+        $motivo = $esPropia ? MotivoDeTraslado::tryFrom($d['motivo_traslado'] ?? '') : null;
         $destino = isset($d['destinatario'])
-            ? array_filter(PartesRecibidas::ordenar($d, ['unidad_medida' => null]), fn (string $campo) => str_starts_with($campo, 'destinatario'), ARRAY_FILTER_USE_KEY) + ['destino_ubigeo' => $d['destino_ubigeo'], 'destino_direccion' => trim($d['destino_direccion'])]
+            ? array_filter(PartesRecibidas::ordenar($d, ['unidad_medida' => null], $esPropia, $motivo), fn (string $campo) => str_starts_with($campo, 'destinatario'), ARRAY_FILTER_USE_KEY)
+                + ($esPropia ? ['motivo_traslado' => $motivo, 'motivo_detalle' => $motivo === MotivoDeTraslado::Otros ? trim($d['motivo_detalle']) : null, 'origen_sucursal_id' => null, 'destino_sucursal_id' => null, 'proveedor_tipo_documento' => null, 'proveedor_numero_documento' => null, 'proveedor_nombre' => null] : []) + ['destino_ubigeo' => $d['destino_ubigeo'], 'destino_direccion' => trim($d['destino_direccion'])]
             : null;
         $this->emision->anular($id, $d['motivo'], RevisionDeViaje::momento($d['fecha'] ?? null), $destino, $request);
 

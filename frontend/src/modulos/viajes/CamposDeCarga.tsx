@@ -15,11 +15,13 @@ type Props = {
   fijadoPor?: string;
   /** Al programar hacen falta el peso y las direcciones. */
   exigente?: boolean;
+  /** En vez del cliente, si la carga es de la empresa. */
+  enVezDelCliente?: ReactNode;
   cambiar: (cambio: Partial<DatosDeCarga>) => void;
   children?: ReactNode;
 };
 
-export function CamposDeCarga({ datos, errores, opciones, ocupado, fijadoPor, exigente = false, cambiar, children }: Props) {
+export function CamposDeCarga({ datos, errores, opciones, ocupado, fijadoPor, exigente = false, enVezDelCliente, cambiar, children }: Props) {
   const campo = (clave: keyof DatosDeCarga) => ({ value: datos[clave], error: errores[clave], disabled: ocupado, onChange: (e: { target: { value: string } }) => cambiar({ [clave]: e.target.value }) });
   const fijo = (clave: keyof DatosDeCarga) => ({ ...campo(clave), disabled: ocupado || Boolean(fijadoPor) });
   const ruta = opciones.rutas.find((r) => r.id === datos.ruta_id);
@@ -34,10 +36,10 @@ export function CamposDeCarga({ datos, errores, opciones, ocupado, fijadoPor, ex
   return (
     <>
       {fijadoPor && <Aviso>El cliente, la ruta y el tipo de carga vienen de {fijadoPor} y no se cambian aquí.</Aviso>}
-      <Selector etiqueta="Cliente" {...fijo("cliente_id")} ayuda={opciones.clientes.length ? undefined : "Todavía no hay clientes activos. Regístrelos en «Clientes»."}>
+      {enVezDelCliente ?? <Selector etiqueta="Cliente" {...fijo("cliente_id")} ayuda={opciones.clientes.length ? undefined : "Todavía no hay clientes activos. Regístrelos en «Clientes»."}>
         <option value="" disabled>Elija el cliente</option>
         {opciones.clientes.map((c) => <option key={c.id} value={c.id}>{c.razon_social}</option>)}
-      </Selector>
+      </Selector>}
       <Selector etiqueta="Ruta" {...fijo("ruta_id")} onChange={(e) => elegirRuta(e.target.value)} ayuda={opciones.rutas.length ? undefined : "Todavía no hay rutas activas. Regístrelas en el Tarifario, pestaña «Rutas»."}>
         <option value="" disabled>Elija la ruta</option>
         {opciones.rutas.map((r) => <option key={r.id} value={r.id}>{r.km_reales ? `${r.nombre} (${numero(r.km_reales)} km)` : r.nombre}</option>)}

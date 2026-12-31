@@ -33,6 +33,7 @@ function Contenido() {
   const columnas: Columna<Sucursal>[] = [
     { clave: "nombre", titulo: "Sucursal", ordenable: true, celda: (s) => <span className="font-semibold">{s.nombre}</span> },
     { clave: "direccion", titulo: "Dirección", ordenable: true, celda: (s) => s.direccion ?? <span className="text-gris">Sin dirección</span> },
+    { clave: "codigo", titulo: "Código de SUNAT", celda: (s) => s.codigo_sunat ? <span className="tabular-nums">{s.codigo_sunat}</span> : <span className="text-gris">Sin código</span> },
     { clave: "personas", titulo: "Personas asignadas", ordenable: true, celda: (s) => <span className="tabular-nums">{s.personas}</span> },
     { clave: "acciones", titulo: "Acciones", acciones: true, celda: (s) => <Boton tono="linea" tamano="chico" disabled={!puedeCambiar} aria-label={`Editar ${s.nombre}`} onClick={() => abrir(s)}>Editar</Boton> },
   ];

@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 final class ListaDeGuias
 {
     public const ORDENES = [
-        'documento' => "serie || lpad(guia_remision.numero::text, 8, '0')", 'orden' => 'viaje.numero', 'cliente' => 'cliente.razon_social', 'unidad' => 'vehiculo.placa',
+        'documento' => "serie || lpad(guia_remision.numero::text, 8, '0')", 'orden' => 'viaje.numero', 'cliente' => ListaDeViajes::CLIENTE, 'unidad' => 'vehiculo.placa',
         'emitida' => 'guia_remision.fecha_emision', 'estado' => 'guia_remision.estado',
     ];
 
@@ -25,20 +25,21 @@ final class ListaDeGuias
 
     public function __construct(private readonly ListaDeViajes $viajes, private readonly EmisorDeGuias $emisor) {}
 
-    /** @param array{buscar?: ?string, estado?: ?string, cliente?: ?string, unidad?: ?string, desde?: ?string, hasta?: ?string, orden?: ?string, direccion?: ?string} $filtros */
+    /** @param array{buscar?: ?string, tipo?: ?string, estado?: ?string, cliente?: ?string, unidad?: ?string, desde?: ?string, hasta?: ?string, orden?: ?string, direccion?: ?string} $filtros */
     public function consulta(Usuario $actor, array $filtros): Builder
     {
         $consulta = $this->suyas($actor)->select('guia_remision.*')
-            ->addSelect(['viaje.numero AS orden_numero', 'cliente.razon_social AS cliente_nombre', 'ruta.nombre AS ruta_nombre', 'vehiculo.placa AS vehiculo_placa', 'remolque.placa AS remolque_placa', 'autor.nombre AS autor_nombre'])
-            ->join('viaje', 'viaje.id', '=', 'guia_remision.viaje_id')->join('cliente', 'cliente.id', '=', 'viaje.cliente_id')->join('ruta', 'ruta.id', '=', 'viaje.ruta_id')
+            ->selectRaw(ListaDeViajes::CLIENTE.' AS cliente_nombre')->addSelect(['viaje.numero AS orden_numero', 'ruta.nombre AS ruta_nombre', 'vehiculo.placa AS vehiculo_placa', 'remolque.placa AS remolque_placa', 'autor.nombre AS autor_nombre'])
+            ->join('viaje', 'viaje.id', '=', 'guia_remision.viaje_id')->leftJoin('cliente', 'cliente.id', '=', 'viaje.cliente_id')->join('ruta', 'ruta.id', '=', 'viaje.ruta_id')
             ->leftJoin('vehiculo', 'vehiculo.id', '=', 'viaje.vehiculo_id')->leftJoin('remolque', 'remolque.id', '=', 'viaje.remolque_id')->join('usuario AS autor', 'autor.id', '=', 'guia_remision.emitida_por')
+            ->when($filtros['tipo'] ?? null, fn (Builder $c, string $tipo) => $c->where('guia_remision.tipo', $tipo))
             ->when($filtros['estado'] ?? null, fn (Builder $c, string $estado) => $c->where('guia_remision.estado', $estado))
-            ->when($filtros['cliente'] ?? null, fn (Builder $c, string $id) => $c->where('viaje.cliente_id', $id))
+            ->when($filtros['cliente'] ?? null, ListaDeViajes::delCliente(...))
             ->when($filtros['unidad'] ?? null, fn (Builder $c, string $id) => $c->where('viaje.vehiculo_id', $id))
             ->when($filtros['desde'] ?? null, fn (Builder $c, string $dia) => $c->where('guia_remision.fecha_emision', '>=', CarbonImmutable::parse($dia, 'America/Lima')->utc()))
             ->when($filtros['hasta'] ?? null, fn (Builder $c, string $dia) => $c->where('guia_remision.fecha_emision', '<', CarbonImmutable::parse($dia, 'America/Lima')->addDay()->utc()));
         Lista::buscar($consulta, $filtros['buscar'] ?? null, [
-            "guia_remision.serie || '-' || guia_remision.numero", 'viaje.numero::text', 'cliente.razon_social', 'vehiculo.placa', "left(vehiculo.placa, 3) || '-' || substr(vehiculo.placa, 4)",
+            "guia_remision.serie || '-' || guia_remision.numero", 'viaje.numero::text', ListaDeViajes::CLIENTE, 'vehiculo.placa', "left(vehiculo.placa, 3) || '-' || substr(vehiculo.placa, 4)",
         ]);
         Lista::ordenar($consulta, self::ORDENES[$filtros['orden'] ?? 'emitida'], $filtros['direccion'] ?? 'desc', 'guia_remision.id');
 
@@ -54,11 +55,11 @@ final class ListaDeGuias
     public function cifras(Usuario $actor): array
     {
         $hoy = CarbonImmutable::now('America/Lima');
-        $guias = fn (EstadoDeGuia $estado) => $this->suyas($actor)->where('tipo', 'TRANSPORTISTA')->where('prueba', $this->emisor->esDePrueba())->where('estado', $estado);
+        $guias = fn (EstadoDeGuia $estado) => $this->suyas($actor)->where('tipo', '<>', 'POR_EVENTO')->where('prueba', $this->emisor->esDePrueba())->where('estado', $estado);
 
         return [
             'aceptadas' => $guias(EstadoDeGuia::Aceptada)->where('fecha_emision', '>=', $hoy->startOfMonth()->utc())->count(),
-            'sin_emitir' => $this->porSalir($actor)->whereNotIn('viaje.id', Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA')->where('estado', EstadoDeGuia::Pendiente))->count(),
+            'sin_emitir' => $this->porSalir($actor)->whereNotIn('viaje.id', Guia::select('viaje_id')->where('tipo', '<>', 'POR_EVENTO')->where('estado', EstadoDeGuia::Pendiente))->count(),
             'en_espera' => $guias(EstadoDeGuia::Pendiente)->count(),
             'rechazadas' => $guias(EstadoDeGuia::Rechazada)->where('fecha_emision', '>=', $hoy->subDays(30)->utc())->count(),
         ];
@@ -77,11 +78,11 @@ final class ListaDeGuias
             ->whereIn('viaje.estado', $enCamino)
             ->orWhere(fn (Builder $c) => $c->where('viaje.estado', EstadoDeViaje::Programado)->where('viaje.modalidad_servicio', 'PROPIO')->where(fn (Builder $c) => $c
                 ->where('viaje.fecha_programada', '<', $this->finDelDia())
-                ->orWhere(fn (Builder $c) => $c->whereIn('viaje.id', Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA')->where('estado', EstadoDeGuia::Rechazada))->whereNotIn('viaje.id', Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA')->where('estado', EstadoDeGuia::Pendiente)))
-                ->orWhereIn('viaje.id', Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA')->where('estado', EstadoDeGuia::Pendiente)->where('fecha_emision', '<', $tarde)))));
+                ->orWhere(fn (Builder $c) => $c->whereIn('viaje.id', Guia::select('viaje_id')->where('tipo', '<>', 'POR_EVENTO')->where('estado', EstadoDeGuia::Rechazada))->whereNotIn('viaje.id', Guia::select('viaje_id')->where('tipo', '<>', 'POR_EVENTO')->where('estado', EstadoDeGuia::Pendiente)))
+                ->orWhereIn('viaje.id', Guia::select('viaje_id')->where('tipo', '<>', 'POR_EVENTO')->where('estado', EstadoDeGuia::Pendiente)->where('fecha_emision', '<', $tarde)))));
 
-        $eventos = $this->suyas($actor)->where('guia_remision.estado', EstadoDeGuia::Borrador)->join('viaje', 'viaje.id', '=', 'guia_remision.viaje_id')->join('cliente', 'cliente.id', '=', 'viaje.cliente_id')->join('ruta', 'ruta.id', '=', 'viaje.ruta_id')
-            ->select(['guia_remision.*', 'viaje.numero AS orden_numero', 'viaje.fecha_programada AS salida', 'cliente.razon_social AS cliente_nombre', 'ruta.nombre AS ruta_nombre']);
+        $eventos = $this->suyas($actor)->where('guia_remision.estado', EstadoDeGuia::Borrador)->join('viaje', 'viaje.id', '=', 'guia_remision.viaje_id')->leftJoin('cliente', 'cliente.id', '=', 'viaje.cliente_id')->join('ruta', 'ruta.id', '=', 'viaje.ruta_id')
+            ->select(['guia_remision.*', 'viaje.numero AS orden_numero', 'viaje.fecha_programada AS salida', 'ruta.nombre AS ruta_nombre'])->selectRaw(ListaDeViajes::CLIENTE.' AS cliente_nombre');
 
         return [
             'total' => (clone $consulta)->count() + (clone $eventos)->count(),
@@ -117,7 +118,7 @@ final class ListaDeGuias
 
     private function sinAceptar(Builder $viajes): Builder
     {
-        return $viajes->whereNull('viaje.guia_numero')->whereNotIn('viaje.id', Guia::select('viaje_id')->where('tipo', 'TRANSPORTISTA')->where('estado', EstadoDeGuia::Aceptada));
+        return $viajes->whereNull('viaje.guia_numero')->whereNotIn('viaje.id', Guia::select('viaje_id')->where('tipo', '<>', 'POR_EVENTO')->where('estado', EstadoDeGuia::Aceptada));
     }
 
     private function finDelDia(): CarbonImmutable

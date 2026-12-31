@@ -82,7 +82,7 @@ export function VentanaDeMover({ v, destino, tablero, alCerrar, alTerminar }: De
           <>
             {impide.length > 0 && <Aviso tono="critico" titulo="Así no se puede mover"><ul className="grid list-disc gap-1 pl-4">{impide.map((m) => <li key={m}>{m}</li>)}</ul></Aviso>}
             {r.avisos.length > 0 && <Aviso tono="alerta" titulo="Se puede mover, pero revise esto"><ul className="grid list-disc gap-1 pl-4">{r.avisos.map((a) => <li key={a}>{a}</li>)}</ul></Aviso>}
-            {r.subtotal !== null && r.subtotal !== r.subtotal_actual && <Aviso tono="alerta" titulo="El flete cambia">Era {soles(r.subtotal_actual)} y quedaría en {soles(r.subtotal)}, sin IGV.</Aviso>}
+            {r.subtotal !== null && r.subtotal_actual !== null && r.subtotal !== r.subtotal_actual && <Aviso tono="alerta" titulo="El flete cambia">Era {soles(r.subtotal_actual)} y quedaría en {soles(r.subtotal)}, sin IGV.</Aviso>}
           </>
         )}
       </div>

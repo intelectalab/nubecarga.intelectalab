@@ -90,7 +90,7 @@ final class GestionDeSolicitudes
     /** Solo se comprueba lo que se elige ahora: lo que ya estaba guardado puede haberse desactivado después. */
     public static function exigirActivos(object $guardado, array $datos): void
     {
-        if ($guardado->cliente_id !== $datos['cliente_id'] && ! Cliente::where('estado', 'ACTIVO')->whereKey($datos['cliente_id'])->exists()) {
+        if ($datos['cliente_id'] !== null && $guardado->cliente_id !== $datos['cliente_id'] && ! Cliente::where('estado', 'ACTIVO')->whereKey($datos['cliente_id'])->exists()) {
             throw new ErrorDeNegocio('CLIENTE_NO_DISPONIBLE', 'Ese cliente no existe o está inactivo. Elija otro de la lista.', 422, 'cliente_id');
         }
         if ($guardado->ruta_id !== $datos['ruta_id'] && ! Ruta::where('estado', 'ACTIVO')->whereKey($datos['ruta_id'])->exists()) {

@@ -59,7 +59,7 @@ final class EmisionDeGuias
             }
             $guia = new Guia;
             $guia->forceFill([
-                'viaje_id' => $v->id, 'tipo' => 'TRANSPORTISTA', 'prueba' => $this->emisor->esDePrueba(), 'respuesta_de_prueba' => $this->emisor->esDePrueba() ? $prueba ?? RespuestaDePrueba::Acepta : null,
+                'viaje_id' => $v->id, 'tipo' => $armada['tipo'], 'prueba' => $this->emisor->esDePrueba(), 'respuesta_de_prueba' => $this->emisor->esDePrueba() ? $prueba ?? RespuestaDePrueba::Acepta : null,
                 'clave' => $clave, 'contenido' => $armada['contenido'], 'fecha_inicio_traslado' => $armada['contenido']['inicio'], 'fecha_emision' => now(), 'emitida_por' => $actor->id,
             ])->save();
             $this->auditoria->registrar('EMITIO_GUIA', 'guia_remision', $guia->id, $actor->id, despues: ['nombre' => $v->nombre()] + ($guia->prueba ? ['prueba' => true] : []), request: $request);
@@ -153,13 +153,13 @@ final class EmisionDeGuias
     /**
      * Anota la baja que la persona ya hizo en SUNAT con Clave SOL. En camino, la orden toma a quién se le entrega ahora y pide otra guía para seguir.
      *
-     * @param  ?array<string, ?string>  $destino  quién recibe ahora y dónde; solo cuenta si ya va en camino
+     * @param  ?array<string, mixed>  $destino  quién recibe ahora y dónde; solo cuenta si ya va en camino
      */
     public function anular(string $guiaId, string $motivo, ?CarbonImmutable $cuando, ?array $destino, Request $request): void
     {
         DB::transaction(function () use ($guiaId, $motivo, $cuando, $destino, $request): void {
             $actor = $request->user();
-            $viajeId = Guia::where('tipo', 'TRANSPORTISTA')->findOrFail($guiaId)->viaje_id;
+            $viajeId = Guia::where('tipo', '<>', 'POR_EVENTO')->findOrFail($guiaId)->viaje_id;
             // Primero el viaje, como al emitir y al salir: así dos personas no se bloquean entre sí.
             $v = Viaje::query()->visiblePara($actor)->lockForUpdate()->findOrFail($viajeId);
             $guia = Guia::lockForUpdate()->findOrFail($guiaId);
@@ -174,11 +174,14 @@ final class EmisionDeGuias
             if ($cuando > now()->addMinute() || $cuando < $guia->fecha_emision->startOfMinute()) {
                 throw new ErrorDeNegocio('FECHA_NO_VALIDA', $cuando > now() ? 'La fecha no puede ser después de este momento.' : 'La baja no puede ser antes de emitir la guía.', 422, 'fecha');
             }
-            $foto = fn () => ['destinatario' => $v->parte('destinatario'), 'destino' => $v->destino_direccion];
+            $foto = fn () => ['destinatario' => $v->parte('destinatario'), 'destino' => $v->destino_direccion] + ($v->carga_propia ? ['motivo_traslado' => $v->motivo()] : []);
             $antes = $causa === 'CAMBIO_DESTINATARIO' ? $foto() : [];
             if ($causa === 'CAMBIO_DESTINATARIO') {
                 if ($destino === null) {
                     throw new ErrorDeNegocio('FALTA_UN_DATO', 'La carga ya va en camino: indique quién la recibe ahora.', 422, 'destinatario');
+                }
+                if ($v->carga_propia && $destino['motivo_traslado'] === null) {
+                    throw new ErrorDeNegocio('FALTA_UN_DATO', 'Elija por qué se traslada ahora la carga.', 422, 'motivo_traslado');
                 }
                 $quien = fn () => $v->only(['destinatario', 'destinatario_tipo_documento', 'destinatario_numero_documento']);
                 $anterior = $quien();
@@ -198,7 +201,7 @@ final class EmisionDeGuias
     public static function emiteOtraEnCamino(Viaje $v): bool
     {
         return $v->estado->vaEnCamino() && ! $v->esDeTercero() && Guia::vigenteDe($v->id) === null
-            && Guia::where('viaje_id', $v->id)->where('tipo', 'TRANSPORTISTA')->where('causa_anulacion', 'CAMBIO_DESTINATARIO')->exists();
+            && Guia::where('viaje_id', $v->id)->where('tipo', '<>', 'POR_EVENTO')->where('causa_anulacion', 'CAMBIO_DESTINATARIO')->exists();
     }
 
     /** Con una guía en espera o aceptada, la orden no puede decir otra cosa. */

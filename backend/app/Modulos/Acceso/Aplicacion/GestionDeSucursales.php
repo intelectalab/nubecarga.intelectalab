@@ -17,22 +17,22 @@ final class GestionDeSucursales
 {
     public function __construct(private readonly Auditoria $auditoria) {}
 
-    public function crear(string $nombre, ?string $direccion, Request $request): Sucursal
+    public function crear(string $nombre, ?string $direccion, ?string $codigo, Request $request): Sucursal
     {
-        return $this->enTurno($request->user(), $nombre, function () use ($nombre, $direccion, $request): Sucursal {
-            $sucursal = Sucursal::create(['nombre' => $nombre, 'direccion' => $direccion]);
+        return $this->enTurno($request->user(), $nombre, function () use ($nombre, $direccion, $codigo, $request): Sucursal {
+            $sucursal = Sucursal::create(['nombre' => $nombre, 'direccion' => $direccion, 'codigo_sunat' => $codigo]);
             $this->registrar('CREO', $sucursal, null, $this->foto($sucursal), $request);
 
             return $sucursal;
         });
     }
 
-    public function editar(string $id, string $nombre, ?string $direccion, Request $request): void
+    public function editar(string $id, string $nombre, ?string $direccion, ?string $codigo, Request $request): void
     {
-        $this->enTurno($request->user(), $nombre, function () use ($id, $nombre, $direccion, $request): void {
+        $this->enTurno($request->user(), $nombre, function () use ($id, $nombre, $direccion, $codigo, $request): void {
             $sucursal = Sucursal::findOrFail($id);
             $antes = $this->foto($sucursal);
-            $sucursal->update(['nombre' => $nombre, 'direccion' => $direccion]);
+            $sucursal->update(['nombre' => $nombre, 'direccion' => $direccion, 'codigo_sunat' => $codigo]);
             if ($antes !== $this->foto($sucursal)) {
                 $this->registrar('MODIFICO', $sucursal, $antes, $this->foto($sucursal), $request);
             }
@@ -74,7 +74,7 @@ final class GestionDeSucursales
 
     private function foto(Sucursal $sucursal): array
     {
-        return ['nombre' => $sucursal->nombre, 'direccion' => $sucursal->direccion];
+        return ['nombre' => $sucursal->nombre, 'direccion' => $sucursal->direccion, 'codigo_sunat' => $sucursal->codigo_sunat];
     }
 
     private function registrar(string $accion, Sucursal $sucursal, ?array $antes, ?array $despues, Request $request): void

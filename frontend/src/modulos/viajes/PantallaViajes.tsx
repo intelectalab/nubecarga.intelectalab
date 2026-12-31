@@ -8,9 +8,9 @@ import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { useLista } from "@/lib/useLista";
 import { soles } from "../tarifario/conceptos";
 import { ConPermiso } from "./ConPermiso";
-import { aLocal, diaDe, ESTADOS, kilos, RUTA, type Viaje } from "./tipos";
+import { aLocal, CARGA_PROPIA, diaDe, ESTADOS, kilos, RUTA, type Viaje } from "./tipos";
 
-type Resumen = { clientes: { id: string; razon_social: string }[]; unidades: { id: string; placa: string }[] };
+type Resumen = { clientes: { id: string; razon_social: string }[]; unidades: { id: string; placa: string }[]; hay_carga_propia: boolean };
 
 const SIN_FILTROS = { cliente: "", unidad: "", estado: "", modalidad: "", guia: "", desde: "", hasta: "" };
 const falta = <span className="text-gris">Sin asignar</span>;
@@ -64,6 +64,7 @@ function Contenido() {
         filtros={<>
           <Selector etiqueta="Cliente" etiquetaOculta className="max-sm:w-full sm:max-w-64" value={lista.filtros.cliente} onChange={(e) => lista.filtrar({ cliente: e.target.value })}>
             <option value="">Todos los clientes</option>
+            {r?.hay_carga_propia && <option value={CARGA_PROPIA}>Carga propia</option>}
             {r?.clientes.map((c) => <option key={c.id} value={c.id}>{c.razon_social}</option>)}
           </Selector>
           <Selector etiqueta="Unidad" etiquetaOculta className="max-sm:w-full" value={lista.filtros.unidad} onChange={(e) => lista.filtrar({ unidad: e.target.value })}>

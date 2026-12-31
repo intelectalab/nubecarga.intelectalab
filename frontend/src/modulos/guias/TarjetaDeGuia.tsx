@@ -19,7 +19,7 @@ export function TarjetaDeGuia({ v, s, alAnotar }: { v: FichaViaje; s: Seguimient
   return (
     <Tarjeta>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-linea px-4 py-3">
-        <h3 className="font-bold text-azul">Guía de remisión</h3>
+        <h3 className="font-bold text-azul">{v.carga_propia ? "Guía del remitente" : "Guía de remisión"}</h3>
         {emitida ? <Etiqueta tono={ESTADOS_DE_GUIA[emitida.estado].tono}>{ESTADOS_DE_GUIA[emitida.estado].nombre}</Etiqueta> : (programado || pideOtra) && <Etiqueta tono="alerta">Sin emitir</Etiqueta>}
       </div>
       <div className="grid gap-3 p-4">
@@ -37,7 +37,7 @@ export function TarjetaDeGuia({ v, s, alAnotar }: { v: FichaViaje; s: Seguimient
             <h4 className="text-sm text-gris">Documentos de la carga</h4>
             {sustento.documentos.length > 0
               ? <ul className="mt-0.5">{sustento.documentos.map((d) => <li key={d.tipo + d.numero} className="wrap-anywhere"><span className="font-medium tabular-nums">{d.numero}</span> <span className="text-sm text-gris">{d.nombre}</span></li>)}</ul>
-              : <p className="mt-0.5">{sustento.remitente_sin_guia ? "Falta el comprobante que sustenta la carga." : "Falta la guía del remitente."}</p>}
+              : <p className="mt-0.5">{v.carga_propia ? "Sin anotar. Si hay factura, anótela." : sustento.remitente_sin_guia ? "Falta el comprobante que sustenta la carga." : "Falta la guía del remitente."}</p>}
             {sustento.remitente_sin_guia && <p className="text-sm text-gris">El remitente no está obligado a emitir guía.</p>}
             {alAnotar && <Boton tono="linea" tamano="chico" className="mt-2" onClick={alAnotar}>{sustento.documentos.length ? "Cambiar documentos" : "Anotar documentos"}</Boton>}
           </div>

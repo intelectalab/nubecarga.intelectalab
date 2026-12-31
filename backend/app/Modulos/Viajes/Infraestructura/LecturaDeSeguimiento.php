@@ -36,7 +36,7 @@ final class LecturaDeSeguimiento
             TipoDeHito::Salida => $tramos->get(1)?->odometro_inicial, TipoDeHito::Descargado => $tramos->get(1)?->odometro_final, TipoDeHito::Regreso => $tramos->get(2)?->odometro_final, default => null,
         };
 
-        $emitida = Guia::where('viaje_id', $v->id)->where('tipo', 'TRANSPORTISTA')->where('estado', '<>', 'ANULADA')->orderByDesc('fecha_emision')->orderByDesc('id')->first();
+        $emitida = Guia::where('viaje_id', $v->id)->where('tipo', '<>', 'POR_EVENTO')->where('estado', '<>', 'ANULADA')->orderByDesc('fecha_emision')->orderByDesc('id')->first();
 
         return [
             'eventos_de_guia' => Guia::where('viaje_id', $v->id)->where('tipo', 'POR_EVENTO')->count(), 'sustento' => ['documentos' => array_map(fn (array $d) => $d + ['nombre' => DocumentoRelacionado::from($d['tipo'])->nombre()], $v->documentos_relacionados ?? []), 'remitente_sin_guia' => (bool) $v->remitente_sin_guia],

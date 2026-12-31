@@ -3,7 +3,7 @@
 import { Route } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSesion } from "@/components/marco/sesion";
 import { Aviso, Boton, Confirmacion, Dialogo, EncabezadoDeFicha, Etiqueta, Tarjeta, TarjetaDeDatos, TarjetaPendiente } from "@/components/ui";
 import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
@@ -109,10 +109,13 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
                 {s && (s.incidencias.length > 0 || s.puede.registrar_incidencia) && <Incidencias lista={s.incidencias} gestiona={programa} alAbrir={(cual, i) => setVentana({ cual, i })} />}
                 <TarjetaDeDatos grupos={[
                   { titulo: "Viaje", filas: [
-                    ["Cliente", v.cliente],
+                    ...(v.carga_propia ? [
+                      ["Carga", "Propia, de la empresa"], ["Motivo del traslado", v.motivo ?? "Sin elegir"],
+                      ...(v.proveedor_nombre ? [["Se compró a", <>{v.proveedor_nombre}<span className="block font-normal text-gris tabular-nums">{v.proveedor_tipo_documento} {v.proveedor_numero_documento}</span></>]] : []),
+                    ] as [string, ReactNode][] : [["Cliente", v.cliente] as [string, ReactNode]]),
                     ["Ruta", `${v.ruta} (${v.km.toLocaleString("es-PE")} km)`],
-                    ["Se recoge en", <>{v.origen_direccion ?? "Sin dirección"}<span className="block font-normal text-gris">{v.origen_distrito}</span></>],
-                    ["Se entrega en", <>{v.destino_direccion ?? "Sin dirección"}<span className="block font-normal text-gris">{v.destino_distrito}</span></>],
+                    ["Se recoge en", <>{v.origen_local && <span className="block">Local {v.origen_local}</span>}{v.origen_direccion ?? "Sin dirección"}<span className="block font-normal text-gris">{v.origen_distrito}</span></>],
+                    ["Se entrega en", <>{v.destino_local && <span className="block">Local {v.destino_local}</span>}{v.destino_direccion ?? "Sin dirección"}<span className="block font-normal text-gris">{v.destino_distrito}</span></>],
                     ["Sale", v.salida ? fechaCompleta(v.salida) : "Sin fecha"],
                     ["Termina (estimado)", <>{v.fin ? fechaCompleta(v.fin) : "Sin fecha"}{programa && s?.puede.cambiar_termino && <button type="button" onClick={() => setVentana({ cual: "termino" })} className="ml-3 min-h-10 text-sm font-medium text-azul hover:underline" aria-label="Cambiar hora de término">Cambiar</button>}</>],
                     ["Regreso", v.vuelve_vacio ? "Vuelve vacío" : "No se incluye"],
@@ -153,7 +156,7 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
                     <h3 className="font-bold text-azul">Flete</h3>
                     {v.fuera_de_tarifario && <Etiqueta tono="alerta">Fuera de tarifario</Etiqueta>}
                   </div>
-                  {v.subtotal === null ? <p className="p-4 text-gris">Todavía sin precio.</p> : (
+                  {v.subtotal === null ? <p className="p-4 text-gris">{v.carga_propia ? "No se cobra: es carga de la empresa." : "Todavía sin precio."}</p> : (
                     <dl className="px-4 py-1">
                       <Renglon nombre="Flete" detalle={v.origen_precio === "COTIZACION" ? `Acordado en ${v.cotizacion}` : v.origen_precio === "MANUAL" ? "Precio escrito a mano" : "Según el Tarifario"} valor={soles(v.solo_flete ?? 0)} />
                       {v.recargos.map((x) => <Renglon key={x.tipo} nombre={x.nombre} detalle={x.horas === null ? undefined : `${x.horas} ${x.horas === 1 ? "hora" : "horas"}`} valor={soles(x.monto)} />)}
@@ -172,7 +175,7 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
           )}
           {ventana?.cual === "paso" && s && <VentanaDePaso v={v} paso={ventana.paso} guia={s.guia} {...deVentana} />}
           {ventana?.cual === "conductor" && <VentanaDeConductor v={v} {...deVentana} />}
-          {ventana?.cual === "documentos" && s && <VentanaDeDocumentos viaje={v.id} sustento={s.sustento} {...deVentana} />}
+          {ventana?.cual === "documentos" && s && <VentanaDeDocumentos viaje={v.id} esPropia={v.carga_propia} sustento={s.sustento} {...deVentana} />}
           {ventana?.cual === "termino" && <VentanaDeTermino v={v} {...deVentana} />}
           {ventana?.cual === "pago" && <VentanaDePago v={v} {...deVentana} />}
           {ventana?.cual === "anulacion" && <VentanaDeAnulacion v={v} {...deVentana} />}
@@ -190,7 +193,7 @@ function Contenido({ id, propuesta }: { id: string; propuesta?: Propuesta }) {
 
 function parteDe(v: FichaViaje, que: "remitente" | "destinatario") {
   if (v[que] === null) return "Sin indicar";
-  return v[que] === "CLIENTE" ? "El cliente" : <>{v[`${que}_nombre`]}<span className="block font-normal text-gris tabular-nums">{v[`${que}_tipo_documento`]} {v[`${que}_numero_documento`]}</span></>;
+  return v[que] === "CLIENTE" ? "El cliente" : v[que] === "EMPRESA" ? "La empresa" : <>{v[`${que}_nombre`]}<span className="block font-normal text-gris tabular-nums">{v[`${que}_tipo_documento`]} {v[`${que}_numero_documento`]}</span></>;
 }
 
 function Descarte({ v, alCerrar, alTerminar }: { v: FichaViaje; alCerrar: () => void; alTerminar: () => void }) {
@@ -213,7 +216,7 @@ function Descarte({ v, alCerrar, alTerminar }: { v: FichaViaje; alCerrar: () => 
     <Dialogo titulo="Descartar borrador" alCerrar={alCerrar} bloqueado={procesando}>
       {falla && <AvisoDeError error={falla} />}
       <Confirmacion peligro accion="Descartar" enCurso="Descartando…" procesando={procesando} alCancelar={alCerrar} alConfirmar={confirmar}>
-        <p>El borrador para <strong>{v.cliente}</strong> saldrá de la lista y no se podrá recuperar.</p>
+        <p>El borrador {v.carga_propia ? "de" : "para"} <strong>{v.carga_propia ? "carga propia" : v.cliente}</strong> saldrá de la lista y no se podrá recuperar.</p>
         {v.solicitud && <p>La solicitud {v.solicitud} volverá a quedar pendiente.</p>}
       </Confirmacion>
     </Dialogo>

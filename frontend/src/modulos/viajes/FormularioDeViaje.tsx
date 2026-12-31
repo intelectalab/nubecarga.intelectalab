@@ -11,14 +11,14 @@ import { soles, valorDe } from "../tarifario/conceptos";
 import { Renglon, Resultado } from "../tarifario/Resultado";
 import { CAMPOS_DE_CARGA, cargaInicial, conLoGuardado, envioDeCarga, esDePeso, faltaDeCarga, malEscritos, type DatosDeCarga } from "./carga";
 import { CamposDeCarga } from "./CamposDeCarga";
-import { CamposDeLaGuia, envioDeLaGuia, guiaInicial, malDeLaGuia, type DatosDeLaGuia } from "./CamposDeLaGuia";
-import { aLocal, kilos, type FichaSolicitud, type FichaViaje, type Opciones, type Propuesta, type Revision, type Unidad } from "./tipos";
+import { CamposDelTraslado, CamposDeLaGuia, envioDeLaGuia, guiaInicial, malDeLaGuia, type DatosDeLaGuia } from "./CamposDeLaGuia";
+import { aLocal, kilos, MOTIVO, type FichaSolicitud, type FichaViaje, type Opciones, type Propuesta, type Revision, type Unidad } from "./tipos";
 
-type Datos = DatosDeCarga & DatosDeLaGuia & { salida: string; fin: string; vehiculo_id: string; remolque_id: string; conductor_id: string; modalidad: string; tercero_id: string; unidad_tercero: string; costo: string; vacio: boolean; precio: string; marcados: string[]; horas: string };
+type Datos = DatosDeCarga & DatosDeLaGuia & { /** «EMPRESA» si es carga propia. */ dueno: string; salida: string; fin: string; vehiculo_id: string; remolque_id: string; conductor_id: string; modalidad: string; tercero_id: string; unidad_tercero: string; costo: string; vacio: boolean; precio: string; marcados: string[]; horas: string };
 type Errores = Partial<Record<keyof Datos, string>>;
 
 /** Nombre del dato en la API, cuando no es el mismo del formulario. */
-const CAMPOS: Record<string, keyof Datos> = { ...CAMPOS_DE_CARGA, fecha_programada: "salida", fecha_fin_estimada: "fin", precio_centimos: "precio", costo_tercero_centimos: "costo" };
+const CAMPOS: Record<string, keyof Datos> = { ...CAMPOS_DE_CARGA, fecha_programada: "salida", fecha_fin_estimada: "fin", precio_centimos: "precio", carga_propia: "dueno", costo_tercero_centimos: "costo" };
 
 type Props = {
   opciones: Opciones;
@@ -42,7 +42,7 @@ function preparar(opciones: Opciones, v?: FichaViaje, s?: FichaSolicitud, p?: Pr
   const nueva = p && `${p.dia}T${salida.slice(11) || "08:00"}`;
   const finNuevo = nueva && salida && fin ? aLocal(new Date(Date.parse(`${nueva}Z`) + Date.parse(`${fin}Z`) - Date.parse(`${salida}Z`) + 5 * 3_600_000).toISOString()) : fin;
   return {
-    ...carga, ...guiaInicial(v), salida: nueva ?? salida, fin: nueva ? finNuevo : fin,
+    ...carga, ...guiaInicial(v), dueno: v?.carga_propia ? "EMPRESA" : "CLIENTE", salida: nueva ?? salida, fin: nueva ? finNuevo : fin,
     vehiculo_id: si(p?.unidad ?? v?.vehiculo_id, opciones.vehiculos), remolque_id: si(v?.remolque_id, opciones.remolques), conductor_id: si(v?.conductor_id, opciones.conductores),
     modalidad: v?.es_de_tercero && !p ? TERCERO : "PROPIO", tercero_id: si(v?.tercero_id, opciones.terceros), unidad_tercero: v?.es_de_tercero ? v.configuracion ?? "" : "", costo: v?.costo_tercero ? String(v.costo_tercero / 100) : "",
     vacio: v?.vuelve_vacio ?? false, precio: v?.precio_manual ? String(v.precio_manual / 100) : "",
@@ -50,6 +50,16 @@ function preparar(opciones: Opciones, v?: FichaViaje, s?: FichaSolicitud, p?: Pr
     marcados: (v ? v.recargos.map((r) => r.tipo) : opciones.recargos.filter((r) => r.tipo_carga === carga.tipo_carga).map((r) => r.tipo)).filter(conPrecio),
     horas: String(v?.recargos.find((r) => r.horas !== null)?.horas ?? 1),
   };
+}
+
+/** Al elegir un local se propone su dirección, sin pisar una escrita a mano. Elegir la ruta borra las direcciones: se vuelven a proponer. */
+function direccionesDeLosLocales(antes: Datos, cambio: Partial<Datos>, opciones: Opciones): Partial<Datos> {
+  const d = { ...antes, ...cambio };
+  if (d.motivo_traslado !== MOTIVO.entreLocales) return {};
+  const de = (id: string) => opciones.locales.find((l) => l.id === id)?.direccion ?? "";
+  const propuesta = (local: "origen_sucursal_id" | "destino_sucursal_id", campo: "origen_direccion" | "destino_direccion") =>
+    (cambio[local] !== undefined || cambio.ruta_id !== undefined) && de(d[local]) && (!d[campo].trim() || d[campo] === de(antes[local])) ? { [campo]: de(d[local]) } : {};
+  return { ...propuesta("origen_sucursal_id", "origen_direccion"), ...propuesta("destino_sucursal_id", "destino_direccion") };
 }
 
 export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propuesta, alGuardar, alCancelar }: Props) {
@@ -71,6 +81,7 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
   const precio = datos.precio.trim() ? aCentimos(datos.precio) || null : undefined;
   const costo = datos.costo.trim() ? aCentimos(datos.costo) || null : undefined;
   const deTercero = datos.modalidad === TERCERO;
+  const esPropia = datos.dueno === "EMPRESA";
   const porHora = opciones.recargos.some((x) => x.forma === "HORA" && datos.marcados.includes(x.tipo));
   const horas = /^[1-9]\d{0,2}$/.test(datos.horas.trim()) ? Number(datos.horas) : null;
   const mal: Errores = {
@@ -83,11 +94,13 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
   const envio = {
     ...envioDeCarga(datos, opciones), salida: datos.salida || null, fin: datos.fin || null, modalidad_servicio: datos.modalidad,
     ...(deTercero ? { tercero_id: datos.tercero_id || null, unidad_tercero: datos.unidad_tercero || null, costo_tercero_centimos: costo ?? null } : { vehiculo_id: datos.vehiculo_id || null, remolque_id: datos.remolque_id || null, conductor_id: datos.conductor_id || null, vuelve_vacio: datos.vacio }),
-     precio_centimos: cotizacion ? null : precio ?? null,
-    recargos: cotizacion ? [] : datos.marcados.map((tipo) => ({ tipo, horas: opciones.recargos.find((x) => x.tipo === tipo)?.forma === "HORA" ? horas : null })),
+    // La carga propia no tiene cliente ni se cobra.
+    ...(esPropia && { carga_propia: true, cliente_id: null, motivo_traslado: datos.motivo_traslado || null }),
+    precio_centimos: cotizacion || esPropia ? null : precio ?? null,
+    recargos: cotizacion || esPropia ? [] : datos.marcados.map((tipo) => ({ tipo, horas: opciones.recargos.find((x) => x.tipo === tipo)?.forma === "HORA" ? horas : null })),
     solicitud_id: solicitud?.id ?? null,
   };
-  const revisable = datos.cliente_id && datos.ruta_id && datos.origen_ubigeo.length === 6 && datos.destino_ubigeo.length === 6 && !Object.values(mal).some(Boolean);
+  const revisable = (esPropia || datos.cliente_id) && datos.ruta_id && datos.origen_ubigeo.length === 6 && datos.destino_ubigeo.length === 6 && !Object.values(mal).some(Boolean);
   const pedido = revisable ? JSON.stringify({ ...envio, viaje_id: guardado?.id ?? null }) : "";
   const alDia = Boolean(pedido) && respuesta?.pedido === pedido;
 
@@ -109,6 +122,13 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
       const de = (carga: string) => opciones.recargos.filter((x) => x.tipo_carga === carga && x.forma).map((x) => x.tipo);
       cambio = { ...cambio, marcados: [...new Set([...datos.marcados.filter((t) => !de(datos.tipo_carga).includes(t)), ...de(cambio.tipo_carga)])] };
     }
+    // La empresa no es parte de la carga de un cliente, ni al revés; y solo lleva lo suyo con su flota.
+    if (cambio.dueno) cambio = { ...cambio, remitente: "CLIENTE", destinatario: datos.destinatario === "OTRO" ? "OTRO" : "", motivo_traslado: "", ...(cambio.dueno === "EMPRESA" && { modalidad: "PROPIO", precio: "" }) };
+    if (cambio.motivo_traslado) {
+      const recibe = opciones.motivos.find((m) => m.codigo === cambio.motivo_traslado)?.destinatario;
+      cambio = { ...cambio, destinatario: recibe === "EMPRESA" ? "EMPRESA" : recibe === "OTRO" && datos.destinatario === "EMPRESA" ? "" : datos.destinatario };
+    }
+    cambio = { ...cambio, ...direccionesDeLosLocales(datos, cambio, opciones) };
     setDatos((antes) => ({ ...antes, ...cambio }));
     setErrores((antes) => ({ ...antes, ...Object.fromEntries(Object.keys(cambio).map((c) => [c, undefined])) }));
     setSinGuardar(true);
@@ -123,8 +143,9 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
 
   function completo(paraProgramar: boolean): boolean {
     const nuevos: Errores = {
-      ...mal, ...malGuia, ...faltaDeCarga(datos, opciones),
+      ...mal, ...malGuia, ...faltaDeCarga(datos, opciones, esPropia),
       ...(paraProgramar && {
+        ...(esPropia && !datos.motivo_traslado && { motivo_traslado: "Elija por qué se traslada la carga." }),
         ...(!datos.origen_direccion.trim() && { origen_direccion: "Escriba dónde se recoge." }),
         ...(!datos.destino_direccion.trim() && { destino_direccion: "Escriba dónde se entrega." }),
         ...(esDePeso(opciones, datos.medida) ? !datos.cantidad.trim() && { cantidad: "Escriba el peso de la carga." } : !datos.peso.trim() && { peso: "Escriba el peso de la carga." }),
@@ -149,7 +170,7 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
     if (!completo(programar)) return;
     setOcupado(programar ? "programar" : "borrador");
     try {
-      const v = await pedir<{ id: string; numero: number | null }>(guardado ? `/viajes/${guardado.id}` : "/viajes", { metodo: guardado ? "PUT" : "POST", datos: { ...envio, ...envioDeLaGuia(datos, datos.medida), programar, subtotal_centimos: r?.precio.subtotal ?? null } });
+      const v = await pedir<{ id: string; numero: number | null }>(guardado ? `/viajes/${guardado.id}` : "/viajes", { metodo: guardado ? "PUT" : "POST", datos: { ...envio, ...envioDeLaGuia(datos, datos.medida), ...(esPropia && { remitente: null }), programar, subtotal_centimos: r?.precio.subtotal ?? null } });
       setSinGuardar(false);
       setOcupado(undefined);
       alGuardar(v, programar);
@@ -170,9 +191,15 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="grid grid-cols-1 gap-5">
         <Tarjeta>
-          <h3 className="border-b border-linea px-4 py-3 font-bold text-azul">Cliente y carga</h3>
+          <h3 className="border-b border-linea px-4 py-3 font-bold text-azul">{esPropia ? "Carga propia" : "Cliente y carga"}</h3>
           <div className="grid grid-cols-1 gap-5 p-4">
-            <CamposDeCarga exigente datos={datos} errores={{ ...mal, ...Object.fromEntries(Object.entries(errores).filter(([, e]) => e)) }} opciones={opciones} ocupado={Boolean(ocupado)} fijadoPor={nombreDeSolicitud && `la solicitud ${nombreDeSolicitud}`} cambiar={cambiar} />
+            {!nombreDeSolicitud && (
+              <Selector etiqueta="De quién es la carga" {...campo("dueno")} ayuda={esPropia ? "Su empresa traslada lo suyo: sin cliente ni flete, y con guía del remitente." : undefined}>
+                <option value="CLIENTE">De un cliente</option>
+                <option value="EMPRESA">De su empresa (carga propia)</option>
+              </Selector>
+            )}
+            <CamposDeCarga exigente enVezDelCliente={esPropia ? <CamposDelTraslado opciones={opciones} datos={datos} errores={{ ...(malGuia.destino_sucursal_id && { destino_sucursal_id: malGuia.destino_sucursal_id }), ...errores }} ocupado={Boolean(ocupado)} cambiar={cambiar} /> : undefined} datos={datos} errores={{ ...mal, ...Object.fromEntries(Object.entries(errores).filter(([, e]) => e)) }} opciones={opciones} ocupado={Boolean(ocupado)} fijadoPor={nombreDeSolicitud && `la solicitud ${nombreDeSolicitud}`} cambiar={cambiar} />
           </div>
         </Tarjeta>
         <Tarjeta>
@@ -180,10 +207,10 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
           <div className="grid grid-cols-1 items-start gap-5 p-4 sm:grid-cols-2">
             <Campo etiqueta="Sale" type="datetime-local" min={`${hoy()}T00:00`} {...campo("salida")} />
             <Campo etiqueta="Termina (estimado)" type="datetime-local" min={datos.salida || `${hoy()}T00:00`} {...campo("fin")} ayuda={deTercero ? undefined : "Hasta entonces la unidad y el conductor quedan ocupados."} />
-            <Selector etiqueta="Quién hace el viaje" className="sm:col-span-2" {...campo("modalidad")}>
+            {!esPropia && <Selector etiqueta="Quién hace el viaje" className="sm:col-span-2" {...campo("modalidad")}>
               <option value="PROPIO">Flota propia</option>
               <option value={TERCERO}>Un transportista contratado</option>
-            </Selector>
+            </Selector>}
             {deTercero ? <>
               <Selector etiqueta="Transportista" className="sm:col-span-2" {...campo("tercero_id")} ayuda={opciones.terceros.length ? undefined : "Todavía no hay transportistas activos. Regístrelos en la pestaña «Transportistas»."}>
                 <option value="">Sin elegir</option>
@@ -213,8 +240,8 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
             </>}
           </div>
         </Tarjeta>
-        <CamposDeLaGuia datos={datos} medida={datos.medida} cantidad={datos.cantidad} errores={{ ...(malGuia.bultos && { bultos: malGuia.bultos }), ...errores }} ocupado={Boolean(ocupado)} cambiar={cambiar} />
-        {!cotizacion && (
+        <CamposDeLaGuia esPropia={esPropia} datos={datos} medida={datos.medida} cantidad={datos.cantidad} errores={{ ...(malGuia.bultos && { bultos: malGuia.bultos }), ...errores }} ocupado={Boolean(ocupado)} cambiar={cambiar} />
+        {!cotizacion && !esPropia && (
           <Tarjeta>
             <h3 className="border-b border-linea px-4 py-3 font-bold text-azul">Precio y recargos</h3>
             <div className="grid grid-cols-1 gap-5 p-4">
@@ -243,11 +270,11 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
       <Tarjeta className="lg:sticky lg:top-20">
         <h3 className="border-b border-linea px-4 py-3 font-bold text-azul">Revisión antes de programar</h3>
         <div className="grid gap-4 p-4" aria-live="polite" aria-busy={esperando}>
-          {!datos.cliente_id || !datos.ruta_id ? <p className="text-gris">Elija el cliente y la ruta para revisar el viaje y calcular el flete.</p>
+          {(!datos.cliente_id && !esPropia) || !datos.ruta_id ? <p className="text-gris">{esPropia ? "Elija la ruta para revisar el viaje." : "Elija el cliente y la ruta para revisar el viaje y calcular el flete."}</p>
             : !revisable ? <p className="text-gris">Corrija los datos marcados para volver a revisar.</p>
               : respuesta?.error ? <AvisoDeError error={respuesta.error} />
                 : !r ? <p className="text-gris">Revisando…</p>
-                  : <Revisado r={r} vacio={datos.vacio} peso={esDePeso(opciones, datos.medida) ? datos.cantidad : datos.peso} />}
+                  : <Revisado r={r} esPropia={esPropia} vacio={datos.vacio} peso={esDePeso(opciones, datos.medida) ? datos.cantidad : datos.peso} />}
         </div>
         <div className="grid gap-3 border-t border-linea p-4">
           {falla && <Aviso tono="critico" titulo={falla.partes.titulo}>{falla.partes.detalle}</Aviso>}
@@ -264,7 +291,7 @@ export function FormularioDeViaje({ opciones: todas, guardado, solicitud, propue
   );
 }
 
-function Revisado({ r, vacio, peso }: { r: Revision; vacio: boolean; peso: string }) {
+function Revisado({ r, esPropia, vacio, peso }: { r: Revision; esPropia: boolean; vacio: boolean; peso: string }) {
   const { precio } = r;
   return (
     <>
@@ -286,7 +313,8 @@ function Revisado({ r, vacio, peso }: { r: Revision; vacio: boolean; peso: strin
         </dl>
       )}
       <h4 className="border-t border-linea pt-3 font-bold text-azul">Cuánto se cobra</h4>
-      {precio.falta ? <p className="text-gris">{precio.falta.mensaje}</p>
+      {esPropia ? <p className="text-gris">Nada: es carga de su empresa.</p>
+        : precio.falta ? <p className="text-gris">{precio.falta.mensaje}</p>
         : precio.simulacion ? <Resultado s={precio.simulacion} unidad={r.configuracion ?? "esta unidad"} vacio={vacio} campoDelPrecio="Precio del flete" />
           : (
             <dl>

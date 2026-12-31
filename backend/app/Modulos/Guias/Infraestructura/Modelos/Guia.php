@@ -31,10 +31,10 @@ class Guia extends Model
         return $this->serie === null ? null : "{$this->serie}-{$this->numero}";
     }
 
-    /** La del transportista que está en espera o aceptada, o null. */
+    /** La del remitente o del transportista que está en espera o aceptada, o null. */
     public static function vigenteDe(string $viajeId): ?self
     {
-        return self::where('viaje_id', $viajeId)->where('tipo', 'TRANSPORTISTA')->whereIn('estado', [EstadoDeGuia::Pendiente, EstadoDeGuia::Aceptada])->first();
+        return self::where('viaje_id', $viajeId)->where('tipo', '<>', 'POR_EVENTO')->whereIn('estado', [EstadoDeGuia::Pendiente, EstadoDeGuia::Aceptada])->first();
     }
 
     public function autor(): BelongsTo

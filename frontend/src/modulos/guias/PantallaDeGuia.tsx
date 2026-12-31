@@ -9,7 +9,7 @@ import { comoErrorDeApi, pedir, type ErrorDeApi } from "@/lib/api";
 import { avisar } from "@/lib/avisos";
 import { fechaCompleta } from "@/lib/fechas";
 import { AvisoDeError } from "@/modulos/acceso/AvisoDeError";
-import { kilos, RUTA } from "../viajes/tipos";
+import { kilos, MOTIVO, RUTA } from "../viajes/tipos";
 import { ARCHIVOS, descargarArchivo, reintentar } from "./acciones";
 import { VentanaDeDocumentos, VentanaDeRegistroMtc } from "./DocumentosDeLaCarga";
 import { EventosDeGuia } from "./EventosDeGuia";
@@ -98,7 +98,7 @@ function Contenido({ id }: { id: string }) {
         <>
           <EncabezadoDeFicha
             icono={FileText}
-            nombre={vigente?.numero ? `Guía ${vigente.numero}` : "Guía de remisión del transportista"}
+            nombre={vigente?.numero ? `Guía ${vigente.numero}` : g.tipo === "REMITENTE" ? "Guía de remisión del remitente" : "Guía de remisión del transportista"}
             detalle={g.orden === null ? "Orden en borrador" : `Orden ${g.orden}`}
             estado={<>
               {ultima && <Etiqueta tono={ESTADOS_DE_GUIA[ultima.estado].tono}>{ESTADOS_DE_GUIA[ultima.estado].nombre}</Etiqueta>}
@@ -121,7 +121,7 @@ function Contenido({ id }: { id: string }) {
               <Aviso tono="critico" titulo={g.faltan.length === 1 ? "Falta un dato para emitir" : `Faltan ${g.faltan.length} datos para emitir`}>
                 <ul className="list-disc pl-5">{g.faltan.map((f) => <li key={f}>{f}</li>)}</ul>
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-                  {lista && <Boton tono="linea" tamano="chico" onClick={() => setVentana("documentos")}>Anotar documentos</Boton>}
+                  {lista && g.tipo === "TRANSPORTISTA" && <Boton tono="linea" tamano="chico" onClick={() => setVentana("documentos")}>Anotar documentos</Boton>}
                   <Link href={ficha} className="font-semibold underline">Completar en la orden</Link>
                 </div>
               </Aviso>
@@ -145,8 +145,8 @@ function Contenido({ id }: { id: string }) {
             </Tarjeta>
           )}
           {g.guias.length > 0 && <Anteriores guias={g.guias} />}
-          {ventana === "baja" && vigente && g.baja?.causa && <VentanaDeBaja g={vigente} causa={g.baja.causa} destino={g.destino} {...deVentana} />}
-          {ventana === "documentos" && g.contenido && <VentanaDeDocumentos viaje={id} sustento={{ documentos: g.contenido.documentos ?? [], remitente_sin_guia: g.contenido.remitente_sin_guia ?? false }} {...deVentana} />}
+          {ventana === "baja" && vigente && g.baja?.causa && <VentanaDeBaja esPropia={g.tipo === "REMITENTE"} g={vigente} causa={g.baja.causa} destino={g.destino} {...deVentana} />}
+          {ventana === "documentos" && g.contenido && <VentanaDeDocumentos viaje={id} esPropia={g.tipo === "REMITENTE"} sustento={{ documentos: g.contenido.documentos ?? [], remitente_sin_guia: g.contenido.remitente_sin_guia ?? false }} {...deVentana} />}
           {ventana === "mtc" && <VentanaDeRegistroMtc actual={g.registro_mtc} {...deVentana} />}
         </>
       )}
@@ -178,24 +178,24 @@ const falta = <span className="text-critico">Falta</span>;
 
 function Revision({ c, revisa, alAbrir }: { c: Datos; revisa: boolean; /** Para completar lo que no está en la orden. */ alAbrir?: (cual: "documentos" | "mtc") => void }) {
   const parte = (p: Datos["destinatario"]) => p ? <>{p.nombre}<span className="block font-normal text-gris tabular-nums">{p.tipo_documento} {p.numero_documento}</span></> : falta;
-  const lugar = (l: Datos["partida"]) => <>{l.direccion ?? falta}<span className="block font-normal text-gris">{l.distrito}, ubigeo {l.ubigeo}</span></>;
+  const lugar = (l: Datos["partida"]) => <>{l.direccion ?? falta}<span className="block font-normal text-gris">{l.distrito}, ubigeo {l.ubigeo}</span>{l.local && <span className="block font-normal text-gris">Local {l.local}, código de SUNAT {l.codigo ?? falta}</span>}</>;
   const v = c.vehiculo;
   const habilitaciones = [v.habilitacion && `${v.placa}: ${v.habilitacion}`, v.habilitacion_carreta && `${v.carreta}: ${v.habilitacion_carreta}`].filter(Boolean);
   const cambiar = (cual: "documentos" | "mtc", que: string) => alAbrir && <button type="button" onClick={() => alAbrir(cual)} className="block min-h-10 text-sm font-medium text-azul hover:underline" aria-label={`Cambiar ${que}`}>Cambiar</button>;
   return (
     <TarjetaDeDatos grupos={[
-      { titulo: "Quién envía y quién recibe", filas: [["Transportista", parte({ tipo_documento: "RUC", numero_documento: c.transportista.ruc, nombre: c.transportista.nombre })], ["Remitente", parte(c.remitente)], ["Destinatario", parte(c.destinatario)], ...(c.pagador ? [["Paga el flete", parte(c.pagador)] as [string, ReactNode]] : [])] },
+      { titulo: "Quién envía y quién recibe", filas: [...(c.transportista ? [["Transportista", parte({ tipo_documento: "RUC", numero_documento: c.transportista.ruc, nombre: c.transportista.nombre })] as [string, ReactNode]] : []), ["Remitente", parte(c.remitente)], ["Destinatario", parte(c.destinatario)], ...(c.proveedor ? [["Proveedor", parte(c.proveedor)] as [string, ReactNode]] : []), ...(c.pagador ? [["Paga el flete", parte(c.pagador)] as [string, ReactNode]] : [])] },
       { titulo: "Documentos relacionados", filas: [
         ["De la carga", <>
           {c.documentos?.map((d) => <span key={d.tipo + d.numero} className="block tabular-nums">{d.numero} <span className="font-normal text-gris">{d.nombre}</span></span>)}
-          {!c.documentos?.length && (revisa ? falta : "Sin anotar")}
+          {!c.documentos?.length && (revisa && c.transportista ? falta : "Sin anotar")}
           {c.remitente_sin_guia && <span className="block font-normal text-gris">El remitente no está obligado a emitir guía.</span>}
           {cambiar("documentos", "los documentos de la carga")}
         </>],
-        ["Registro del MTC", <>{c.transportista.registro_mtc ?? "Sin registrar"}{cambiar("mtc", "el registro del MTC")}</>],
-        ["Habilitación del MTC", habilitaciones.length ? habilitaciones.map((h) => <span key={h} className="block tabular-nums">{h}</span>) : "Sin registrar"],
+        ...(c.transportista ? [["Registro del MTC", <>{c.transportista.registro_mtc ?? "Sin registrar"}{cambiar("mtc", "el registro del MTC")}</>],
+        ["Habilitación del MTC", habilitaciones.length ? habilitaciones.map((h) => <span key={h} className="block tabular-nums">{h}</span>) : "Sin registrar"]] as [string, ReactNode][] : []),
       ] },
-      { titulo: "Traslado", filas: [["Punto de partida", lugar(c.partida)], ["Punto de llegada", lugar(c.llegada)], ["Inicio del traslado", fechaCompleta(c.inicio)]] },
+      { titulo: "Traslado", filas: [...(c.transportista ? [] : [["Motivo", c.motivo ? <>{c.motivo.nombre}{c.motivo.codigo === MOTIVO.otros && <span className="block font-normal text-gris">{c.motivo.detalle ?? falta}</span>}</> : falta], ["Modalidad", "Transporte privado, con flota propia"]] as [string, ReactNode][]), ["Punto de partida", lugar(c.partida)], ["Punto de llegada", lugar(c.llegada)], ["Inicio del traslado", fechaCompleta(c.inicio)]] },
       { titulo: "Unidad y conductor", filas: [
         ["Vehículo", <>{[v.placa, v.carreta].filter(Boolean).join(" + ")}{v.configuracion && <span className="block font-normal text-gris">{v.configuracion}</span>}</>],
         ["Conductor", <>{c.conductor.nombre}<span className="block font-normal text-gris tabular-nums">{c.conductor.tipo_documento} {c.conductor.numero_documento}</span></>],

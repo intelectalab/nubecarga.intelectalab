@@ -17,8 +17,8 @@ function datosDe({ nombre, contenido: c }: Evento): [string, string][] {
   return [
     ["Guía que se complementa", c.guia], ["Qué cambió", nombre], ["Cuándo pasó", fechaCompleta(c.cuando)], ["Se reinicia en", c.reinicio ?? "No se anotó"],
     ...(c.conductor ? [["Conductor", c.conductor.nombre], [c.conductor.tipo_documento, c.conductor.numero_documento], ["Licencia", c.conductor.licencia ?? "Falta registrarla"]] as [string, string][] : []),
-    ...(u ? [["Unidad", u.placa], ["Habilitación MTC de la unidad", u.habilitacion ?? "No registrada"]] as [string, string][] : []),
-    ...(u?.carreta ? [["Carreta", u.carreta], ["Habilitación MTC de la carreta", u.habilitacion_carreta ?? "No registrada"]] as [string, string][] : []),
+    ...(u ? [["Unidad", u.placa], ...(u.habilitacion === undefined ? [] : [["Habilitación MTC de la unidad", u.habilitacion ?? "No registrada"]])] as [string, string][] : []),
+    ...(u?.carreta ? [["Carreta", u.carreta], ...(u.habilitacion_carreta === undefined ? [] : [["Habilitación MTC de la carreta", u.habilitacion_carreta ?? "No registrada"]])] as [string, string][] : []),
     ...(c.llegada ? [["Nueva llegada", c.llegada.direccion ?? ""], ["Distrito", `${c.llegada.distrito}, ubigeo ${c.llegada.ubigeo}`]] as [string, string][] : []),
   ];
 }
@@ -162,7 +162,7 @@ function VentanaDeNoCorresponde({ e, alCerrar, alTerminar }: DeVentana & { e: Ev
   return (
     <Ventana titulo="No corresponde guía por evento" accion="Confirmar" enCurso="Guardando…" alCerrar={alCerrar} falla={f.falla} enviando={f.enviando}
       alEnviar={() => f.enviar({ ruta: `/guias/${e.id}/no-corresponde`, envio: { motivo: f.datos.motivo.trim() }, faltan: { motivo: !f.datos.motivo.trim() && "Escriba por qué no corresponde." }, alTerminar: () => alTerminar("Se registró que no corresponde.") })}>
-      <p>Se quita la alerta de este cambio y no se puede deshacer. SUNAT prevé esta guía cuando la causa no se le puede atribuir al transportista; si duda, consulte a su contador.</p>
+      <p>Se quita la alerta de este cambio y no se puede deshacer. SUNAT prevé esta guía cuando la causa no se le puede atribuir a quien traslada la carga; si duda, consulte a su contador.</p>
       <AreaDeTexto autoFocus etiqueta="Motivo" rows={2} maxLength={300} {...f.campo("motivo")} ayuda="Queda en el historial con su nombre." />
     </Ventana>
   );

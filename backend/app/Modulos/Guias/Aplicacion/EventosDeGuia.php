@@ -133,6 +133,6 @@ final class EventosDeGuia
             throw new ErrorDeNegocio('MISMA_UNIDAD', 'Es la misma unidad que ya lleva la carga. Elija a cuál se pasó.', 422, 'vehiculo_id');
         }
 
-        return ArmadoDeGuia::unidad($vehiculo, $remolque);
+        return ArmadoDeGuia::unidad($vehiculo, $remolque, $v->carga_propia);
     }
 }

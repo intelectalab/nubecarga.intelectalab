@@ -3,8 +3,8 @@ import type { EstadoDeViaje } from "../tipos";
 export type ViajeDelTablero = {
   id: string; numero: number; estado: EstadoDeViaje; cliente: string; ruta: string; carreta: string | null; conductor: string | null;
   vehiculo_id: string | null; remolque_id: string | null; conductor_id: string | null; salida: string; fin: string;
-  /** En céntimos de sol, sin IGV. */
-  subtotal: number;
+  /** En céntimos de sol, sin IGV. Null: carga propia, que no se cobra. */
+  subtotal: number | null;
   avisos: string[];
   /** Todavía no sale y va con flota propia. */
   se_mueve: boolean;
@@ -26,7 +26,7 @@ export type Tablero = {
 export type RevisionDeCambio = {
   fin: string; configuracion: string | null; impedimentos: { campo: string; mensaje: string }[]; avisos: string[];
   no_disponibles: Record<"vehiculo_id" | "remolque_id" | "conductor_id", Record<string, string>>;
-  subtotal: number | null; subtotal_actual: number; falta: { campo: string; mensaje: string } | null;
+  subtotal: number | null; subtotal_actual: number | null; falta: { campo: string; mensaje: string } | null;
 };
 
 const enUtc = (dia: string) => new Date(`${dia}T00:00:00Z`);

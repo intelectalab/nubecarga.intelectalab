@@ -17,6 +17,7 @@ use App\Modulos\Guias\Infraestructura\Modelos\Guia;
 use App\Modulos\Maestros\Dominio\Placa;
 use App\Modulos\Maestros\Infraestructura\Modelos\Cliente;
 use App\Modulos\Maestros\Infraestructura\Modelos\Vehiculo;
+use App\Modulos\Viajes\Infraestructura\ListaDeViajes;
 use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,7 +54,7 @@ final class ListaDeGuiasController
         $viajes = fn () => Viaje::query()->visiblePara($actor)->whereIn('viaje.id', $this->lista->suyas($actor)->select('guia_remision.viaje_id'));
 
         return $this->datos([
-            'de_prueba' => $emisor->esDePrueba(), 'cifras' => $this->lista->cifras($actor), 'por_atender' => $this->lista->porAtender($actor),
+            'de_prueba' => $emisor->esDePrueba(), 'hay_carga_propia' => $viajes()->where('viaje.carga_propia', true)->exists(), 'cifras' => $this->lista->cifras($actor), 'por_atender' => $this->lista->porAtender($actor),
             'clientes' => Cliente::withTrashed()->whereIn('id', $viajes()->select('viaje.cliente_id'))->orderBy('razon_social')->get(['id', 'razon_social'])->map->only(['id', 'razon_social'])->all(),
             'unidades' => Vehiculo::withTrashed()->whereIn('id', $viajes()->select('viaje.vehiculo_id'))->orderBy('placa')->get(['id', 'placa'])->map(fn (Vehiculo $v) => ['id' => $v->id, 'placa' => Placa::mostrar($v->placa)])->all(),
         ]);
@@ -93,7 +94,7 @@ final class ListaDeGuiasController
 
     public function descargar(Request $request, string $id, string $archivo): Response
     {
-        $guia = $this->lista->suyas($request->user())->where('tipo', 'TRANSPORTISTA')->findOrFail($id);
+        $guia = $this->lista->suyas($request->user())->where('tipo', '<>', 'POR_EVENTO')->findOrFail($id);
         $archivo = ArchivoDeGuia::from($archivo);
         $contenido = $this->archivos->contenido($guia, $archivo);
         $this->auditoria->registrar('DESCARGO_GUIA', 'guia_remision', $guia->id, $request->user()->id, despues: ['nombre' => "Orden {$guia->contenido['orden']}", 'guia' => $guia->nombre(), 'archivo' => $archivo->nombre($guia->nombre())], request: $request);
@@ -105,7 +106,7 @@ final class ListaDeGuiasController
     public function descargarVarias(Request $request): BinaryFileResponse
     {
         $actor = $request->user();
-        $guias = $this->lista->consulta($actor, $this->filtros($request))->where('guia_remision.tipo', 'TRANSPORTISTA')->where('guia_remision.estado', EstadoDeGuia::Aceptada)->limit(self::MAXIMO_POR_DESCARGA + 1)->get();
+        $guias = $this->lista->consulta($actor, $this->filtros($request))->where('guia_remision.tipo', '<>', 'POR_EVENTO')->where('guia_remision.estado', EstadoDeGuia::Aceptada)->limit(self::MAXIMO_POR_DESCARGA + 1)->get();
         if ($guias->isEmpty()) {
             throw new ErrorDeNegocio('SIN_GUIAS', 'No hay guías aceptadas en lo que muestra la lista. Cambie los filtros.', 409);
         }
@@ -140,7 +141,7 @@ final class ListaDeGuiasController
     private function filtros(Request $request): array
     {
         return $request->validate(Lista::reglas(array_keys(ListaDeGuias::ORDENES)) + [
-            'estado' => ['nullable', Rule::enum(EstadoDeGuia::class)], 'cliente' => ['nullable', 'uuid'], 'unidad' => ['nullable', 'uuid'],
+            'tipo' => ['nullable', Rule::in(array_keys(self::TIPOS))], 'estado' => ['nullable', Rule::enum(EstadoDeGuia::class)], 'cliente' => ['nullable', $request->query('cliente') === ListaDeViajes::CARGA_PROPIA ? 'string' : 'uuid'], 'unidad' => ['nullable', 'uuid'],
             'desde' => ['nullable', 'date_format:Y-m-d'], 'hasta' => ['nullable', 'date_format:Y-m-d'],
         ]);
     }

@@ -171,9 +171,12 @@ final class RevisionDeViaje
         return $avisos;
     }
 
-    /** Sin «subtotal» todavía no hay precio y «falta» dice qué escribir. La tarifa es la que rige el día de la salida. */
+    /** Sin «subtotal» todavía no hay precio y «falta» dice qué escribir; la carga propia no se cobra. La tarifa es la que rige el día de la salida. */
     private function precio(array $datos, ?string $unidad, int $km, ?Cotizacion $acordada, string $dia): array
     {
+        if ($datos['carga_propia']) {
+            return ['origen' => null, 'cotizacion' => null, 'tarifa_id' => null, 'flete' => null, 'recargos' => [], 'subtotal' => null, 'simulacion' => null, 'falta' => null];
+        }
         if ($acordada) {
             return ['origen' => 'COTIZACION', 'cotizacion' => $acordada->nombre(), 'tarifa_id' => $acordada->tarifa_id, 'flete' => $acordada->flete_centimos, 'recargos' => $acordada->recargos, 'subtotal' => $acordada->subtotal_centimos, 'simulacion' => null, 'falta' => null];
         }

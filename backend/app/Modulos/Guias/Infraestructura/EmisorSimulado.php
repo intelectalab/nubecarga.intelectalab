@@ -37,7 +37,7 @@ final class EmisorSimulado implements EmisorDeGuias
             throw new EmisorNoResponde('Prueba: el servicio no contesta.');
         }
         DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["guias-de-prueba:{$guia->tenant_id}"]);
-        $numero = 1 + (int) Guia::where('prueba', true)->where('tipo', 'TRANSPORTISTA')->max('numero');
+        $numero = 1 + (int) Guia::where('prueba', true)->where('tipo', '<>', 'POR_EVENTO')->max('numero');
 
         return $guia->respuesta_de_prueba === RespuestaDePrueba::Rechaza
             ? new Respuesta(EstadoDeGuia::Rechazada, "prueba-{$guia->clave}", self::SERIE, $numero, 'PRUEBA', 'Rechazo de prueba: así se verá el motivo que envíe SUNAT.')
@@ -58,7 +58,7 @@ final class EmisorSimulado implements EmisorDeGuias
 
         return [
             'pdf' => DocumentoPdf::desde(view('guias-pdf::prueba', ['numero' => $guia->nombre(), 'emitida' => $hora($guia->fecha_emision), 'inicio' => $hora($guia->fecha_inicio_traslado)] + $c)->render(), "Guía de prueba {$guia->nombre()}", 'PRUEBA, sin validez'),
-            'xml' => $xml('GuiaDePrueba', ['Numero' => $guia->nombre(), 'Transportista' => $c['transportista']['ruc'], 'Remitente' => $c['remitente']['numero_documento'], 'Destinatario' => $c['destinatario']['numero_documento'], 'Carga' => $c['carga']['descripcion']]),
+            'xml' => $xml('GuiaDePrueba', ['Numero' => $guia->nombre()] + ($c['transportista'] === null ? ['Motivo' => "{$c['motivo']['codigo']} {$c['motivo']['nombre']}"] : ['Transportista' => $c['transportista']['ruc']]) + ['Remitente' => $c['remitente']['numero_documento'], 'Destinatario' => $c['destinatario']['numero_documento'], 'Carga' => $c['carga']['descripcion']]),
             'cdr' => $xml('ConstanciaDePrueba', ['Guia' => $guia->nombre(), 'Codigo' => (string) $guia->codigo_respuesta_sunat, 'Mensaje' => (string) $guia->mensaje_sunat]),
         ];
     }

@@ -15,8 +15,10 @@ const TIPOS = [
 const MAXIMO = 50;
 
 /** Los documentos que sustentan la carga. La guía del transportista exige la del remitente, o decir por qué no la hay. */
-export function VentanaDeDocumentos({ viaje, sustento, alCerrar, alTerminar }: DeVentana & { viaje: string; sustento: Sustento }) {
-  const [filas, setFilas] = useState(() => (sustento.documentos.length ? sustento.documentos : [{ tipo: GUIA_DEL_REMITENTE, numero: "" }]).map((d, i) => ({ clave: i, tipo: d.tipo, numero: d.numero })));
+export function VentanaDeDocumentos({ viaje, sustento, esPropia, alCerrar, alTerminar }: DeVentana & { viaje: string; sustento: Sustento; /** La guía del remitente es la que emite la empresa: no se anota. */ esPropia: boolean }) {
+  const tipos = TIPOS.filter(([codigo]) => !esPropia || codigo !== GUIA_DEL_REMITENTE);
+  const primero = tipos[0][0];
+  const [filas, setFilas] = useState(() => (sustento.documentos.length ? sustento.documentos : [{ tipo: primero, numero: "" }]).map((d, i) => ({ clave: i, tipo: d.tipo, numero: d.numero })));
   const [marcada, setSinGuia] = useState(sustento.remitente_sin_guia);
   const f = useVentana(() => ({}));
   const hayGuia = filas.some((x) => x.tipo === GUIA_DEL_REMITENTE && x.numero.trim());
@@ -39,22 +41,22 @@ export function VentanaDeDocumentos({ viaje, sustento, alCerrar, alTerminar }: D
 
   return (
     <Ventana titulo="Documentos de la carga" accion="Guardar" enCurso="Guardando…" alEnviar={enviar} alCerrar={alCerrar} falla={f.falla} enviando={f.enviando}>
-      <p className="text-sm text-gris">Pídaselos a quien envía la carga. Si son varias guías del remitente, agréguelas todas.</p>
+      <p className="text-sm text-gris">{esPropia ? "Los que acompañan su carga, por ejemplo la factura. Si todavía no los tiene, puede dejarlo vacío." : "Pídaselos a quien envía la carga. Si son varias guías del remitente, agréguelas todas."}</p>
       {filas.map((x, i) => (
         <fieldset key={x.clave} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 border-b border-linea pb-5">
           <legend className="sr-only">Documento {i + 1}</legend>
           <Selector etiqueta="Documento" className="col-span-2" value={x.tipo} disabled={f.enviando} onChange={(e) => cambiar(i, { tipo: e.target.value })}>
-            {TIPOS.map(([codigo, nombre]) => <option key={codigo} value={codigo}>{nombre}</option>)}
+            {tipos.map(([codigo, nombre]) => <option key={codigo} value={codigo}>{nombre}</option>)}
           </Selector>
           <Campo etiqueta="Número" autoComplete="off" maxLength={40} placeholder={TIPOS.find(([codigo]) => codigo === x.tipo)?.[2]} value={x.numero} disabled={f.enviando} error={f.errores[campo(i)]} onChange={(e) => cambiar(i, { numero: e.target.value })} />
           <Boton tono="linea" tamano="chico" disabled={f.enviando} aria-label={`Quitar documento ${i + 1}`} onClick={() => quitar(i)}>Quitar</Boton>
         </fieldset>
       ))}
-      <Boton tono="linea" tamano="chico" className="w-fit" disabled={f.enviando || filas.length >= MAXIMO} onClick={() => setFilas((antes) => [...antes, { clave: Math.max(-1, ...antes.map((x) => x.clave)) + 1, tipo: antes.length ? "01" : GUIA_DEL_REMITENTE, numero: "" }])}>Agregar documento</Boton>
-      <div>
+      <Boton tono="linea" tamano="chico" className="w-fit" disabled={f.enviando || filas.length >= MAXIMO} onClick={() => setFilas((antes) => [...antes, { clave: Math.max(-1, ...antes.map((x) => x.clave)) + 1, tipo: antes.length ? "01" : primero, numero: "" }])}>Agregar documento</Boton>
+      {!esPropia && <div>
         <Casilla checked={sinGuia} disabled={hayGuia || f.enviando} onChange={(e) => setSinGuia(e.target.checked)}>El remitente no está obligado a emitir guía</Casilla>
         {sinGuia && <p className="text-sm text-gris">Entonces anote el comprobante que sustenta la carga, por ejemplo la factura.</p>}
-      </div>
+      </div>}
     </Ventana>
   );
 }

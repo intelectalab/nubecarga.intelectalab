@@ -16,7 +16,7 @@ export function conLoGuardado(opciones: Opciones, g?: CargaGuardada & { cliente:
   if (!g) return opciones;
   return {
     ...opciones,
-    clientes: opciones.clientes.some((c) => c.id === g.cliente_id) ? opciones.clientes : [...opciones.clientes, { id: g.cliente_id, razon_social: g.cliente }],
+    clientes: g.cliente_id === null || opciones.clientes.some((c) => c.id === g.cliente_id) ? opciones.clientes : [...opciones.clientes, { id: g.cliente_id, razon_social: g.cliente }],
     rutas: opciones.rutas.some((r) => r.id === g.ruta_id) ? opciones.rutas
       : [...opciones.rutas, { id: g.ruta_id, nombre: g.ruta, km_reales: g.km ?? 0, origen_ubigeo: g.origen_ubigeo, destino_ubigeo: g.destino_ubigeo, origen: g.origen_distrito, destino: g.destino_distrito }],
   };
@@ -48,10 +48,10 @@ export function malEscritos(d: DatosDeCarga, opciones: Opciones): ErroresDeCarga
 }
 
 /** Lo que falta para guardar aunque sea un borrador. */
-export function faltaDeCarga(d: DatosDeCarga, opciones: Opciones): ErroresDeCarga {
+export function faltaDeCarga(d: DatosDeCarga, opciones: Opciones, esPropia = false): ErroresDeCarga {
   return {
     ...malEscritos(d, opciones),
-    ...(!d.cliente_id && { cliente_id: "Elija el cliente." }),
+    ...(!d.cliente_id && !esPropia && { cliente_id: "Elija el cliente." }),
     ...(!d.ruta_id && { ruta_id: "Elija la ruta." }),
     ...(d.ruta_id && d.origen_ubigeo.length !== 6 && { origen_ubigeo: "Elija el distrito donde se recoge." }),
     ...(d.ruta_id && d.destino_ubigeo.length !== 6 && { destino_ubigeo: "Elija el distrito donde se entrega." }),

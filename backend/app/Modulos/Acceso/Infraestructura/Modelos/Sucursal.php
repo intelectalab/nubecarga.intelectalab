@@ -14,7 +14,7 @@ class Sucursal extends Model
 
     protected $table = 'sucursal';
 
-    protected $fillable = ['nombre', 'direccion', 'ubigeo'];
+    protected $fillable = ['nombre', 'direccion', 'ubigeo', 'codigo_sunat'];
 
     public function usuarios(): HasMany
     {

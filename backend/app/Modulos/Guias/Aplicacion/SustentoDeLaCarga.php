@@ -12,7 +12,7 @@ use App\Modulos\Viajes\Infraestructura\Modelos\Viaje;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Lo que la guía del transportista pide y no está en la orden: los documentos del remitente y el registro del MTC. */
+/** Lo que la guía pide y no está en la orden: los documentos que sustentan la carga y el registro del MTC. */
 final class SustentoDeLaCarga
 {
     public function __construct(private readonly Auditoria $auditoria, private readonly ContextoTenant $contexto) {}
@@ -27,6 +27,9 @@ final class SustentoDeLaCarga
             }
             if (! $v->estado->seEdita() && ! EmisionDeGuias::emiteOtraEnCamino($v)) {
                 throw new ErrorDeNegocio('ESTADO_NO_PERMITE', "La {$v->nombre()} está en «{$v->estado->nombre()}» y sus documentos ya no se cambian.", 409);
+            }
+            if ($v->carga_propia && ($remitenteSinGuia || in_array(DocumentoRelacionado::GuiaRemitente->value, array_column($documentos, 'tipo'), true))) {
+                throw new ErrorDeNegocio('ES_CARGA_PROPIA', 'La carga es de su empresa: la guía del remitente es la que emite aquí. Anote solo los otros documentos.', 422, 'documentos');
             }
             EmisionDeGuias::exigirSinGuia($v, 'cambiar');
             $antes = $this->foto($v);

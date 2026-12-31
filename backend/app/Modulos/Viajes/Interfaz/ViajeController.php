@@ -10,7 +10,9 @@ use App\Compartido\Http\Lista;
 use App\Modulos\Acceso\Aplicacion\Permisos;
 use App\Modulos\Acceso\Aplicacion\SucursalesDeLaPersona;
 use App\Modulos\Acceso\Dominio\Permiso;
+use App\Modulos\Acceso\Infraestructura\Modelos\Sucursal;
 use App\Modulos\Acceso\Infraestructura\Modelos\Usuario;
+use App\Modulos\Guias\Dominio\MotivoDeTraslado;
 use App\Modulos\Maestros\Dominio\Placa;
 use App\Modulos\Maestros\Infraestructura\ListaDeConductores;
 use App\Modulos\Maestros\Infraestructura\Modelos\Cliente;
@@ -59,6 +61,7 @@ final class ViajeController
         return $this->datos([
             'clientes' => Cliente::withTrashed()->whereIn('id', $suyos()->select('viaje.cliente_id'))->orderBy('razon_social')->get(['id', 'razon_social'])->map->only(['id', 'razon_social'])->all(),
             'unidades' => Vehiculo::withTrashed()->whereIn('id', $suyos()->whereNotNull('viaje.vehiculo_id')->select('viaje.vehiculo_id'))->orderBy('placa')->get(['id', 'placa'])->map(fn (Vehiculo $v) => ['id' => $v->id, 'placa' => Placa::mostrar($v->placa)])->all(),
+            'hay_carga_propia' => $suyos()->where('viaje.carga_propia', true)->exists(),
         ]);
     }
 
@@ -80,6 +83,9 @@ final class ViajeController
             'unidades_tercero' => $this->catalogo->unidades(),
             'recargos' => array_values(array_map(fn (object $t) => ['tipo' => $t->codigo, 'nombre' => $t->nombre, 'tipo_carga' => $t->tipo_carga, 'forma' => ($vigentes[$t->codigo] ?? null)?->forma->value, 'valor' => ($vigentes[$t->codigo] ?? null)?->valor()], $this->catalogo->recargos())),
             'sucursales' => $this->sucursales->de($request->user())->map->only(['id', 'nombre'])->all(),
+            // Entre locales se mueve carga a cualquiera de la empresa, aunque la persona esté limitada a los suyos.
+            'locales' => Sucursal::orderBy('nombre')->get()->map->only(['id', 'nombre', 'direccion', 'codigo_sunat'])->all(),
+            'motivos' => array_map(fn (MotivoDeTraslado $m) => ['codigo' => $m->value, 'nombre' => $m->nombre(), 'destinatario' => $m->destinatario()], MotivoDeTraslado::cases()),
             'sucursal_obligatoria' => ! $request->user()->todas_las_sucursales,
         ]);
     }
@@ -92,6 +98,7 @@ final class ViajeController
         return $this->datos($this->fila($v) + $v->only(array_diff(Viaje::DATOS, ['fecha_programada', 'fecha_fin_estimada', 'costo_tercero_centimos'])) + [
             'tercero_contacto' => implode(', ', array_filter([$v->tercero_contacto, $v->tercero_telefono])) ?: null, 'comprobante_tercero' => $v->comprobante_tercero,
             'costo_tercero' => $veCosto ? $v->costo_tercero_centimos : null, 'margen_tercero' => $veMargen && $v->esDeTercero() ? MargenConTercero::de($v->subtotal_centimos, $v->costo_tercero_centimos) : null,
+            'motivo' => $v->motivo(), 'origen_local' => $v->origen_local, 'destino_local' => $v->destino_local,
             'solicitud_id' => $v->solicitud_id, 'solicitud' => $v->solicitud_numero === null ? null : EstadoDeSolicitud::numero($v->solicitud_numero), 'cotizacion' => EstadoDeCotizacion::numero($v->cotizacion_numero),
             'km' => $v->km, 'configuracion' => $v->configuracion, 'carga_util_kg' => $v->carga_util_kg, 'carga_util_norma_kg' => $v->carga_util_nominal_kg,
             'origen_distrito' => $v->origen_distrito, 'destino_distrito' => $v->destino_distrito,
@@ -183,7 +190,7 @@ final class ViajeController
     private function filtros(Request $request): array
     {
         return $request->validate(Lista::reglas(array_keys(ListaDeViajes::ORDENES)) + [
-            'cliente' => ['nullable', 'uuid'],
+            'cliente' => ['nullable', $request->query('cliente') === ListaDeViajes::CARGA_PROPIA ? 'string' : 'uuid'],
             'unidad' => ['nullable', 'uuid'],
             'estado' => ['nullable', Rule::enum(EstadoDeViaje::class)],
             'modalidad' => ['nullable', Rule::in(['PROPIO', 'TERCERIZADO'])],
@@ -196,7 +203,12 @@ final class ViajeController
     /** Lo que falta llega vacío: un borrador se guarda a medias y al programar se exige completo. */
     private function recibir(Request $request): array
     {
-        $datos = $request->validate(CargaRecibida::reglas($this->catalogo) + [
+        $datos = $request->validate(['cliente_id' => ['nullable', 'exclude_if:carga_propia,true', 'required', 'uuid']] + CargaRecibida::reglas($this->catalogo) + [
+            'carga_propia' => ['nullable', 'boolean'],
+            'motivo_traslado' => ['nullable', Rule::enum(MotivoDeTraslado::class)],
+            'motivo_detalle' => ['nullable', 'string', 'max:100'],
+            'origen_sucursal_id' => ['nullable', 'uuid'],
+            'destino_sucursal_id' => ['nullable', 'uuid', 'different:origen_sucursal_id'],
             'vuelve_vacio' => ['nullable', 'boolean'],
             'salida' => ['nullable', 'date_format:Y-m-d\TH:i', 'before:+2 years'],
             'fin' => ['nullable', 'date_format:Y-m-d\TH:i', 'before:+3 years'],
@@ -214,27 +226,34 @@ final class ViajeController
         ] + PartesRecibidas::reglas(), CargaRecibida::MENSAJES + PartesRecibidas::MENSAJES + [
             'salida.*' => 'Elija el día y la hora de salida, dentro de los próximos dos años.',
             'fin.*' => 'Elija el día y la hora en que termina.',
+            'motivo_traslado.*' => 'Elija el motivo de la lista.',
+            'destino_sucursal_id.different' => 'Elija otro local: es el mismo del que sale.',
             'unidad_tercero.*' => 'Elija el tipo de unidad de la lista.',
             'costo_tercero_centimos.*' => TerceroController::COSTO_MAL,
             'precio_centimos.*' => 'Escriba el precio en soles, entre 0.01 y 1,000,000.',
             'recargos.*.horas.*' => 'Escriba las horas en números enteros, entre 1 y 999.',
-        ], CargaRecibida::NOMBRES + PartesRecibidas::NOMBRES);
+        ], CargaRecibida::NOMBRES + PartesRecibidas::NOMBRES + ['motivo_detalle' => 'el motivo']);
 
         // Lo que no es de su modalidad se deja vacío, aunque la pantalla lo haya enviado.
-        $esDeTercero = ($datos['modalidad_servicio'] ?? 'PROPIO') === 'TERCERIZADO';
+        $esPropia = (bool) ($datos['carga_propia'] ?? false);
+        $motivo = $esPropia ? MotivoDeTraslado::tryFrom($datos['motivo_traslado'] ?? '') : null;
+        $local = fn (string $campo) => $motivo === MotivoDeTraslado::EntreLocales ? $datos[$campo] ?? null : null;
+        $esDeTercero = ! $esPropia && ($datos['modalidad_servicio'] ?? 'PROPIO') === 'TERCERIZADO';
         $propio = fn (string $campo) => $esDeTercero ? null : $datos[$campo] ?? null;
         $ajeno = fn (string $campo) => $esDeTercero ? $datos[$campo] ?? null : null;
 
-        $carga = CargaRecibida::ordenar($datos);
+        $carga = CargaRecibida::ordenar(['cliente_id' => $esPropia ? null : $datos['cliente_id']] + $datos);
 
-        return $carga + PartesRecibidas::ordenar($datos, $carga) + [
+        return $carga + PartesRecibidas::ordenar($datos, $carga, $esPropia, $motivo) + [
+            'carga_propia' => $esPropia, 'motivo_traslado' => $motivo, 'motivo_detalle' => $motivo === MotivoDeTraslado::Otros ? trim($datos['motivo_detalle'] ?? '') ?: null : null,
+            'origen_sucursal_id' => $local('origen_sucursal_id'), 'destino_sucursal_id' => $local('destino_sucursal_id'),
             'modalidad_servicio' => $esDeTercero ? 'TERCERIZADO' : 'PROPIO', 'tercero_id' => $ajeno('tercero_id'), 'unidad_tercero' => $ajeno('unidad_tercero'),
             'costo_tercero_centimos' => ($costo = $ajeno('costo_tercero_centimos')) === null ? null : (int) $costo,
             'vuelve_vacio' => (bool) $propio('vuelve_vacio'),
             'fecha_programada' => RevisionDeViaje::momento($datos['salida'] ?? null), 'fecha_fin_estimada' => RevisionDeViaje::momento($datos['fin'] ?? null),
             'vehiculo_id' => $propio('vehiculo_id'), 'remolque_id' => $propio('remolque_id'), 'conductor_id' => $propio('conductor_id'),
-            'precio_centimos' => isset($datos['precio_centimos']) ? (int) $datos['precio_centimos'] : null,
-            'recargos' => array_map(fn (array $r) => ['tipo' => $r['tipo'], 'horas' => isset($r['horas']) ? (int) $r['horas'] : null], array_values($datos['recargos'] ?? [])),
+            'precio_centimos' => ! $esPropia && isset($datos['precio_centimos']) ? (int) $datos['precio_centimos'] : null,
+            'recargos' => array_map(fn (array $r) => ['tipo' => $r['tipo'], 'horas' => isset($r['horas']) ? (int) $r['horas'] : null], array_values($esPropia ? [] : $datos['recargos'] ?? [])),
         ];
     }
 

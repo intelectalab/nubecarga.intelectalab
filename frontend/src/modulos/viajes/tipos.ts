@@ -51,7 +51,7 @@ export type Viaje = {
 
 /** Lo que comparten la solicitud y la orden. */
 export type CargaGuardada = {
-  sucursal_id: string | null; cliente_id: string; ruta_id: string; origen_ubigeo: string; origen_direccion: string | null; destino_ubigeo: string; destino_direccion: string | null;
+  sucursal_id: string | null; /** Null: es carga de la propia empresa. */ cliente_id: string | null; ruta_id: string; origen_ubigeo: string; origen_direccion: string | null; destino_ubigeo: string; destino_direccion: string | null;
   tipo_carga: string; descripcion_carga: string | null; cantidad_declarada: number | null; unidad_medida: string | null; peso_canonico_kg: number | null;
   origen_distrito: string; destino_distrito: string;
 };
@@ -61,6 +61,12 @@ export type Margen = { monto: number; porcentaje: number };
 
 export type FichaViaje = Viaje & CargaGuardada & {
   vehiculo_id: string | null; remolque_id: string | null; conductor_id: string | null; vuelve_vacio: boolean;
+  /** La empresa traslada lo suyo: sin cliente ni flete. */
+  carga_propia: boolean;
+  /** Código de SUNAT, y como se lee: «Otros: equipos para una feria». */
+  motivo_traslado: string | null; motivo: string | null; motivo_detalle: string | null;
+  proveedor_tipo_documento: string | null; proveedor_numero_documento: string | null; proveedor_nombre: string | null;
+  origen_sucursal_id: string | null; destino_sucursal_id: string | null; origen_local: string | null; destino_local: string | null;
   tercero_id: string | null; tercero_contacto: string | null; comprobante_tercero: string | null;
   /** Null también si la persona no puede saberlo. */
   costo_tercero: number | null; margen_tercero: Margen | null;
@@ -74,8 +80,8 @@ export type FichaViaje = Viaje & CargaGuardada & {
   solo_flete: number | null;
   recargos: { tipo: string; nombre: string; horas: number | null; monto: number }[];
   /** Para la guía. «OTRO» lleva su documento y su nombre. */
-  remitente: "CLIENTE" | "OTRO"; remitente_tipo_documento: string | null; remitente_numero_documento: string | null; remitente_nombre: string | null;
-  destinatario: "CLIENTE" | "OTRO" | null; destinatario_tipo_documento: string | null; destinatario_numero_documento: string | null; destinatario_nombre: string | null;
+  remitente: "CLIENTE" | "EMPRESA" | "OTRO"; remitente_tipo_documento: string | null; remitente_numero_documento: string | null; remitente_nombre: string | null;
+  destinatario: "CLIENTE" | "EMPRESA" | "OTRO" | null; destinatario_tipo_documento: string | null; destinatario_numero_documento: string | null; destinatario_nombre: string | null;
   bultos: number | null;
   se_edita: boolean;
   autor: string; creada: string; programador: string | null; programada: string | null;
@@ -91,6 +97,13 @@ export type Solicitud = {
 export type FichaSolicitud = Solicitud & CargaGuardada & { cotizacion: string | null; cotizacion_subtotal: number | null; motivo_anulacion: string | null; autor: string; creada: string };
 
 export type Unidad = { id: string; placa: string; tipo: string; configuracion: string; carga_util_kg: number | null };
+export type Local = { id: string; nombre: string; direccion: string | null; codigo_sunat: string | null };
+
+/** Los motivos de SUNAT que piden algo más. */
+export const MOTIVO = { venta: "01", compra: "02", entreLocales: "04", otros: "13" } as const;
+/** En el filtro de clientes. */
+export const CARGA_PROPIA = "CARGA_PROPIA";
+
 export type Opciones = {
   clientes: { id: string; razon_social: string }[];
   rutas: { id: string; nombre: string; km_reales: number; origen_ubigeo: string; destino_ubigeo: string; origen: string; destino: string }[];
@@ -105,6 +118,10 @@ export type Opciones = {
   recargos: RecargoPosible[];
   sucursales: { id: string; nombre: string }[];
   sucursal_obligatoria: boolean;
+  /** Entre cuáles se puede mover carga propia. */
+  locales: Local[];
+  /** Quién recibe, si el motivo ya lo dice. */
+  motivos: { codigo: string; nombre: string; destinatario: "EMPRESA" | "OTRO" | null }[];
 };
 
 export type Revision = {

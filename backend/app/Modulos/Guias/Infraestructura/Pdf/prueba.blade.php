@@ -23,8 +23,8 @@
 <body>
 <div class="marca">PRUEBA<br>SIN VALIDEZ</div>
 <table class="cabecera"><tr>
-    <td><span class="empresa">{{ $transportista['nombre'] }}</span><br>RUC {{ $transportista['ruc'] }}@if ($transportista['registro_mtc'] ?? null)<br>Registro MTC {{ $transportista['registro_mtc'] }}@endif</td>
-    <td style="text-align:right;padding-right:0"><span class="gris">Guía de remisión del transportista</span><br><span class="numero">{{ $numero }}</span><br>Emitida el {{ $emitida }}</td>
+    <td><span class="empresa">{{ $transportista['nombre'] ?? $remitente['nombre'] }}</span><br>RUC {{ $transportista['ruc'] ?? $remitente['numero_documento'] }}@if ($transportista['registro_mtc'] ?? null)<br>Registro MTC {{ $transportista['registro_mtc'] }}@endif</td>
+    <td style="text-align:right;padding-right:0"><span class="gris">Guía de remisión del {{ $transportista === null ? 'remitente' : 'transportista' }}</span><br><span class="numero">{{ $numero }}</span><br>Emitida el {{ $emitida }}</td>
 </tr></table>
 <div class="aviso">PRUEBA, sin validez. No fue enviada a SUNAT y no ampara ningún traslado.</div>
 <div class="grupo">Quién envía y quién recibe</div>
@@ -39,9 +39,12 @@
 </tr></table>
 @endif
 <div class="grupo">Traslado</div>
-<table><tr>
-    <td><div class="titulo">Punto de partida</div><strong>{{ $partida['direccion'] }}</strong><br>{{ $partida['distrito'] }}, ubigeo {{ $partida['ubigeo'] }}</td>
-    <td><div class="titulo">Punto de llegada</div><strong>{{ $llegada['direccion'] }}</strong><br>{{ $llegada['distrito'] }}, ubigeo {{ $llegada['ubigeo'] }}</td>
+<table>@if ($motivo ?? null)<tr>
+    <td><div class="titulo">Motivo del traslado</div><strong>{{ $motivo['nombre'] }}</strong>@if ($motivo['detalle'])<br>{{ $motivo['detalle'] }}@endif</td>
+    <td>@if ($proveedor ?? null)<div class="titulo">Proveedor</div><strong>{{ $proveedor['nombre'] }}</strong><br>{{ $doc($proveedor) }}@else<div class="titulo">Modalidad</div><strong>Transporte privado</strong>@endif</td>
+</tr>@endif<tr>
+    <td><div class="titulo">Punto de partida</div><strong>{{ $partida['direccion'] }}</strong><br>{{ $partida['distrito'] }}, ubigeo {{ $partida['ubigeo'] }}@if ($partida['codigo'] ?? null)<br>{{ $partida['local'] }}, establecimiento {{ $partida['codigo'] }}@endif</td>
+    <td><div class="titulo">Punto de llegada</div><strong>{{ $llegada['direccion'] }}</strong><br>{{ $llegada['distrito'] }}, ubigeo {{ $llegada['ubigeo'] }}@if ($llegada['codigo'] ?? null)<br>{{ $llegada['local'] }}, establecimiento {{ $llegada['codigo'] }}@endif</td>
 </tr><tr>
     <td><div class="titulo">Inicio del traslado</div><strong>{{ $inicio }}</strong></td>
     <td><div class="titulo">Orden de viaje</div><strong>{{ $orden }}</strong></td>
